@@ -1,0 +1,15 @@
+id: sergio_perez
+name: Sergio Perez
+number: null
+team: Audi Revolut F1
+seat: 1
+image: Sergio_Perez.png
+ratings:
+  pace: 87
+  qualifying_pace: 86
+  racecraft: 85
+  awareness: 89
+  experience: 93
+  aggression: 76
+  defense: 95
+  overall: 87

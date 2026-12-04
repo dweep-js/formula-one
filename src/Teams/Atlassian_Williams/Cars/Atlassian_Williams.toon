@@ -1,0 +1,15 @@
+id: atlassian_williams
+name: Atlassian Williams F1 Team
+liveries:
+  front: Atlassian_Williams_front.png
+  left: Atlassian_Williams_left.png
+  top: Atlassian_Williams_top.png
+  right: Atlassian_Williams_right.png
+car:
+  aero: 82
+  engine: 86
+  chassis: 78
+  avg: 82
+drivers[2]:
+  - George_Russell
+  - Carlos_Sainz

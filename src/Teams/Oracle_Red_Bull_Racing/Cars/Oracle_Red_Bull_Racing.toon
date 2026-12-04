@@ -1,0 +1,15 @@
+id: oracle_red_bull_racing
+name: Oracle Red Bull Racing F1 Team
+liveries:
+  front: Oracle_Red_Bull_Racing_front.png
+  left: Oracle_Red_Bull_Racing_left.png
+  top: Oracle_Red_Bull_Racing_top.png
+  right: Oracle_Red_Bull_Racing_right.png
+car:
+  aero: 90
+  engine: 96
+  chassis: 92
+  avg: 92.5
+drivers[2]:
+  - Max_Verstappen
+  - Lee_Hyun_Seo

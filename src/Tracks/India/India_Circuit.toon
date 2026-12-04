@@ -1,0 +1,21 @@
+id: india
+name: Buddh International Circuit
+country: India
+location: Greater Noida
+image: India_Circuit.png
+turns: 16
+laps: 60
+rain:
+  chance: 30%
+  min_percent: 30
+  max_percent: 30
+direction: clockwise
+speed_trap: not shown
+sectors[3]{sector,color,turns}:
+  1,unspecified,T01-T03
+  2,unspecified,T04-T11
+  3,unspecified,T12-T16
+zones[3]{zone,type,detection,activation}:
+  1,drs,unspecified,T15-T01
+  2,drs,unspecified,T03-T04
+  3,drs,unspecified,T04-T05

@@ -1,0 +1,24 @@
+id: austria
+name: Red Bull Ring
+country: Austria
+location: Spielberg
+image: Austria_Circuit.png
+turns: 10
+round: 11
+date: 2027-07-09 to 2027-07-11
+sprint: false
+laps: 71
+rain:
+  chance: 60%
+  min_percent: 60
+  max_percent: 60
+direction: clockwise
+speed_trap: between T03 and T04
+sectors[3]{sector,color,turns}:
+  1,red,T01-T02
+  2,blue,T03-T06
+  3,yellow,T07-T10
+zones[3]{zone,type,detection,activation}:
+  1,drs,before T01,T01-T03
+  2,drs,after T03,T03-T04
+  3,drs,between T09 and T10,T10-T01

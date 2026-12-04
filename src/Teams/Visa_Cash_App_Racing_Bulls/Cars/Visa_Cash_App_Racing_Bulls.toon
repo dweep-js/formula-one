@@ -1,0 +1,15 @@
+id: visa_cash_app_racing_bulls
+name: Visa Cash App Racing Bulls F1 Team
+liveries:
+  front: Visa_Cash_App_Racing_Bulls_front.png
+  left: Visa_Cash_App_Racing_Bulls_left.png
+  top: Visa_Cash_App_Racing_Bulls_top.png
+  right: Visa_Cash_App_Racing_Bulls_right.png
+car:
+  aero: 76
+  engine: 89
+  chassis: 78
+  avg: 81
+drivers[2]:
+  - Yuki_Tsunoda
+  - Issack_Hadjar

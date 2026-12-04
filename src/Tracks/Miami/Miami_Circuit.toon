@@ -1,0 +1,24 @@
+id: miami
+name: Miami International Autodrome
+country: United States
+location: Miami Gardens
+image: Miami_Circuit.png
+turns: 19
+round: 6
+date: 2027-04-30 to 2027-05-02
+sprint: false
+laps: 57
+rain:
+  chance: 40-50%
+  min_percent: 40
+  max_percent: 50
+direction: counter-clockwise
+speed_trap: back straight before T17
+sectors[3]{sector,color,turns}:
+  1,red,T01-T08
+  2,blue,T09-T16
+  3,yellow,T17-T19
+zones[3]{zone,type,detection,activation}:
+  1,drs,between T07 and T08,T10-T11
+  2,drs,before T16,T16-T17
+  3,drs,between T17 and T18,T19-T01

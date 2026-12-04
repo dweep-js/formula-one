@@ -1,0 +1,15 @@
+id: mercedes_amg_petronas
+name: Mercedes AMG-Petronas F1 Team
+liveries:
+  front: Mercedes_AMG_Petronas_front.png
+  left: Mercedes_AMG_Petronas_left.png
+  top: Mercedes_AMG_Petronas_top.png
+  right: Mercedes_AMG_Petronas_right.png
+car:
+  aero: 96
+  engine: 94
+  chassis: 95
+  avg: 95
+drivers[2]:
+  - Lewis_Hamilton
+  - Zacharie_Gauthier

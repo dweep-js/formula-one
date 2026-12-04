@@ -1,0 +1,15 @@
+id: mclaren_mastercard
+name: McLaren Mastercard F1 Team
+liveries:
+  front: McLaren_Mastercard_front.png
+  left: McLaren_Mastercard_left.png
+  top: McLaren_Mastercard_top.png
+  right: McLaren_Mastercard_right.png
+car:
+  aero: 91
+  engine: 92
+  chassis: 93
+  avg: 92
+drivers[2]:
+  - Lando_Norris
+  - Oscar_Piastri

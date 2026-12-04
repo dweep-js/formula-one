@@ -1,0 +1,15 @@
+id: alex_albon
+name: Alex Albon
+number: null
+team: Audi Revolut F1
+seat: 2
+image: Alex_Albon.png
+ratings:
+  pace: 88
+  qualifying_pace: 78
+  racecraft: 85
+  awareness: 84
+  experience: 88
+  aggression: 79
+  defense: 82
+  overall: 84

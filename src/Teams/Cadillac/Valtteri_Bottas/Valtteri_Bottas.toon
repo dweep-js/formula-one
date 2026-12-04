@@ -1,0 +1,15 @@
+id: valtteri_bottas
+name: Valtteri Bottas
+number: null
+team: Cadillac
+seat: 1
+image: Valtteri_Bottas.png
+ratings:
+  pace: 80
+  qualifying_pace: 84
+  racecraft: 86
+  awareness: 95
+  experience: 90
+  aggression: 86
+  defense: 87
+  overall: 85

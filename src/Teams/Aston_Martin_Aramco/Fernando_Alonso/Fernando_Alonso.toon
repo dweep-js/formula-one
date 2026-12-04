@@ -1,0 +1,15 @@
+id: fernando_alonso
+name: Fernando Alonso
+number: null
+team: Aston Martin Aramco
+seat: 1
+image: Fernando_Alonso.png
+ratings:
+  pace: 90
+  qualifying_pace: 97
+  racecraft: 90
+  awareness: 85
+  experience: 99
+  aggression: 87
+  defense: 89
+  overall: 90

@@ -1,0 +1,23 @@
+id: portugal
+name: Algarve International Circuit
+country: Portugal
+location: Portimao
+image: Portugal_Circuit.png
+turns: 15
+round: 9
+date: 2027-06-18 to 2027-06-20
+sprint: false
+laps: 66
+rain:
+  chance: 20-30%
+  min_percent: 20
+  max_percent: 30
+direction: clockwise
+speed_trap: pit straight before T01
+sectors[3]{sector,color,turns}:
+  1,red,T01-T04
+  2,blue,T05-T11
+  3,yellow,T12-T15
+zones[2]{zone,type,detection,activation}:
+  1,drs,between T03 and T04,T04-T05
+  2,drs,before T15,T15-T01

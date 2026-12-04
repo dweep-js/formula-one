@@ -1,0 +1,23 @@
+id: italy
+name: Autodromo Nazionale Monza
+country: Italy
+location: Monza
+image: Italy_Circuit.png
+turns: 11
+round: 14
+date: 2027-09-03 to 2027-09-05
+sprint: true
+laps: 53
+rain:
+  chance: 40%
+  min_percent: 40
+  max_percent: 40
+direction: clockwise
+speed_trap: pit straight before T01
+sectors[3]{sector,color,turns}:
+  1,red,T01-T03
+  2,blue,T04-T07
+  3,yellow,T08-T11
+zones[2]{zone,type,detection,activation}:
+  1,drs,between T06 and T07,T07-T08
+  2,drs,after T11,T11-T01

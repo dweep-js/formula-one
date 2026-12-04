@@ -1,0 +1,15 @@
+id: audi_revolut
+name: Audi Revolut F1 Team
+liveries:
+  front: Audi_Revolut_front.png
+  left: Audi_Revolut_left.png
+  top: Audi_Revolut_top.png
+  right: Audi_Revolut_right.png
+car:
+  aero: 72
+  engine: 78
+  chassis: 74
+  avg: 74
+drivers[2]:
+  - Sergio_Perez
+  - Alex_Albon

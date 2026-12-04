@@ -1,0 +1,23 @@
+id: brazil
+name: Autodromo Jose Carlos Pace
+country: Brazil
+location: Sao Paulo
+image: Brazil_Circuit.png
+turns: 15
+round: 21
+date: 2027-11-05 to 2027-11-07
+sprint: true
+laps: 71
+rain:
+  chance: 90%
+  min_percent: 90
+  max_percent: 90
+direction: counter-clockwise
+speed_trap: pit straight before T01
+sectors[3]{sector,color,turns}:
+  1,red,T01-T03
+  2,blue,T04-T11
+  3,yellow,T12-T15
+zones[2]{zone,type,detection,activation}:
+  1,drs,at T02,T03-T04
+  2,drs,between T13 and T14,T15-T01

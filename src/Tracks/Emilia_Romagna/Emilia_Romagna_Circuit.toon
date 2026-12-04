@@ -1,0 +1,19 @@
+id: emilia_romagna
+name: Autodromo Enzo e Dino Ferrari
+country: Italy
+location: Imola
+image: Emilia_Romagna_Circuit.png
+turns: 19
+laps: 63
+rain:
+  chance: 50%
+  min_percent: 50
+  max_percent: 50
+direction: counter-clockwise
+speed_trap: between T15 and T16
+sectors[3]{sector,color,turns}:
+  1,red,T01-T06
+  2,blue,T07-T13
+  3,yellow,T14-T19
+zones[1]{zone,type,detection,activation}:
+  1,drs,between T15 and T16,T19-T02

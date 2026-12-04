@@ -1,0 +1,15 @@
+id: yuki_tsunoda
+name: Yuki Tsunoda
+number: null
+team: Visa Cash App Racing Bulls
+seat: 1
+image: Yuki_Tsunoda.png
+ratings:
+  pace: 76
+  qualifying_pace: 78
+  racecraft: 86
+  awareness: 79
+  experience: 80
+  aggression: 87
+  defense: 83
+  overall: 81

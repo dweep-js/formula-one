@@ -1,0 +1,22 @@
+id: japan
+name: Suzuka International Racing Course
+country: Japan
+location: Suzuka
+image: Japan_Circuit.png
+turns: 18
+round: 4
+date: 2027-04-09 to 2027-04-11
+sprint: true
+laps: 53
+rain:
+  chance: "High, 60%"
+  min_percent: 60
+  max_percent: 60
+direction: figure-8
+speed_trap: between T15 and T16
+sectors[3]{sector,color,turns}:
+  1,red,T01-T07
+  2,blue,T08-T14
+  3,yellow,T15-T18
+zones[1]{zone,type,detection,activation}:
+  1,drs,between T15 and T16,T18-T01

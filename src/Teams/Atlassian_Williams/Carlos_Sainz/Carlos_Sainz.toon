@@ -1,0 +1,15 @@
+id: carlos_sainz
+name: Carlos Sainz
+number: null
+team: Atlassian Williams F1
+seat: 2
+image: Carlos_Sainz.png
+ratings:
+  pace: 86
+  qualifying_pace: 85
+  racecraft: 87
+  awareness: 77
+  experience: 89
+  aggression: 78
+  defense: 88
+  overall: 84

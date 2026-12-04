@@ -1,0 +1,23 @@
+id: las_vegas
+name: Las Vegas Strip Circuit
+country: United States
+location: Las Vegas
+image: Las_Vegas_Circuit.png
+turns: 17
+round: 22
+date: 2027-11-18 to 2027-11-20
+sprint: false
+laps: 50
+rain:
+  chance: 10%
+  min_percent: 10
+  max_percent: 10
+direction: counter-clockwise
+speed_trap: Las Vegas Strip before T14
+sectors[3]{sector,color,turns}:
+  1,red,T01-T05
+  2,blue,T06-T12
+  3,yellow,T13-T17
+zones[2]{zone,type,detection,activation}:
+  1,drs,between T01 and T02,T04-T05
+  2,drs,at T13,T13-T14

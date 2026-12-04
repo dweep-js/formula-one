@@ -1,0 +1,22 @@
+id: qatar
+name: Lusail International Circuit
+country: Qatar
+location: Lusail
+image: Qatar_Circuit.png
+turns: 16
+round: 23
+date: 2027-12-03 to 2027-12-05
+sprint: true
+laps: 57
+rain:
+  chance: 5%
+  min_percent: 5
+  max_percent: 5
+direction: clockwise
+speed_trap: pit straight before T01
+sectors[3]{sector,color,turns}:
+  1,red,T01-T05
+  2,blue,T06-T11
+  3,yellow,T12-T16
+zones[1]{zone,type,detection,activation}:
+  1,drs,between T15 and T16,T16-T01

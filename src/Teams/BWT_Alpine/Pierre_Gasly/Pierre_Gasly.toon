@@ -1,0 +1,15 @@
+id: pierre_gasly
+name: Pierre Gasly
+number: null
+team: BWT Alpine F1
+seat: 1
+image: Pierre_Gasly.png
+ratings:
+  pace: 84
+  qualifying_pace: 89
+  racecraft: 84
+  awareness: 82
+  experience: 88
+  aggression: 82
+  defense: 83
+  overall: 85

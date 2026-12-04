@@ -1,0 +1,15 @@
+id: issack_hadjar
+name: Issack Hadjar
+number: null
+team: Visa Cash App Racing Bulls
+seat: 2
+image: Issack_Hadjar.png
+ratings:
+  pace: 89
+  qualifying_pace: 90
+  racecraft: 85
+  awareness: 85
+  experience: 76
+  aggression: 86
+  defense: 81
+  overall: 84

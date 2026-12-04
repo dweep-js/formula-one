@@ -1,0 +1,16 @@
+id: lee_hyun_seo
+name: Lee Hyun-seo
+number: 13
+team: Oracle Red Bull Racing
+seat: 2
+image: Lee_Hyun_Seo.png
+ratings:
+  pace: 90
+  qualifying_pace: 89
+  racecraft: 87
+  awareness: 86
+  experience: 66
+  aggression: 85
+  defense: 83
+  overall: 84
+  overall_raw: 83.7

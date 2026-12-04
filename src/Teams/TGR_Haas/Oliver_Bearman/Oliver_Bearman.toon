@@ -1,0 +1,15 @@
+id: oliver_bearman
+name: Oliver Bearman
+number: null
+team: TGR Haas F1
+seat: 2
+image: Oliver_Bearman.png
+ratings:
+  pace: 85
+  qualifying_pace: 89
+  racecraft: 83
+  awareness: 83
+  experience: 84
+  aggression: 83
+  defense: 83
+  overall: 85

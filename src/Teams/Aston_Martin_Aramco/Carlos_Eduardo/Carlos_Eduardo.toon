@@ -1,0 +1,15 @@
+id: carlos_eduardo
+name: Carlos Eduardo
+number: 15
+team: Aston Martin Aramco
+seat: 2
+image: Carlos_Eduardo.png
+ratings:
+  pace: 78
+  qualifying_pace: 89
+  racecraft: 80
+  awareness: 75
+  experience: 60
+  aggression: 89
+  defense: 85
+  overall: 79

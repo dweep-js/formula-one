@@ -1,0 +1,23 @@
+id: belgium
+name: Circuit de Spa-Francorchamps
+country: Belgium
+location: Stavelot
+image: Belgium_Circuit.png
+turns: 19
+round: 12
+date: 2027-07-23 to 2027-07-25
+sprint: false
+laps: 44
+rain:
+  chance: 80%
+  min_percent: 80
+  max_percent: 80
+direction: clockwise
+speed_trap: Kemmel Straight before T05
+sectors[3]{sector,color,turns}:
+  1,red,T01-T04
+  2,blue,T05-T14
+  3,yellow,T15-T19
+zones[2]{zone,type,detection,activation}:
+  1,drs,between T01 and T02,T04-T05
+  2,drs,between T17 and T18,T19-T01

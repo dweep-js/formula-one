@@ -1,0 +1,25 @@
+id: australia
+name: Albert Park Circuit
+country: Australia
+location: Melbourne
+image: Australia_Circuit.png
+turns: 14
+round: 3
+date: 2027-04-02 to 2027-04-04
+sprint: true
+laps: 58
+rain:
+  chance: 40-50%
+  min_percent: 40
+  max_percent: 50
+direction: clockwise
+speed_trap: pit straight before T01
+sectors[3]{sector,color,turns}:
+  1,red,T01-T05
+  2,blue,T06-T08
+  3,yellow,T09-T14
+zones[4]{zone,type,detection,activation}:
+  1,drs,between T06 and T07,T08-T09
+  2,drs,between T06 and T07,T10-T11
+  3,drs,before T13,T14-T01
+  4,drs,before T13,T02-T03

@@ -1,0 +1,15 @@
+id: cadillac
+name: Cadillac F1 Team
+liveries:
+  front: Cadillac_front.png
+  left: Cadillac_left.png
+  top: Cadillac_top.png
+  right: Cadillac_right.png
+car:
+  aero: 70
+  engine: 71
+  chassis: 74
+  avg: 71
+drivers[2]:
+  - Valtteri_Bottas
+  - Nico_Hulkenberg

@@ -1,0 +1,15 @@
+id: lando_norris
+name: Lando Norris
+number: null
+team: McLaren Mastercard
+seat: 1
+image: Lando_Norris.png
+ratings:
+  pace: 92
+  qualifying_pace: 93
+  racecraft: 93
+  awareness: 90
+  experience: 84
+  aggression: 89
+  defense: 88
+  overall: 90

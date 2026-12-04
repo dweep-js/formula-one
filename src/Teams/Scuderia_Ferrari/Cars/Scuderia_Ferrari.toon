@@ -1,0 +1,15 @@
+id: scuderia_ferrari
+name: Scuderia Ferrari F1 Team
+liveries:
+  front: Scuderia_Ferrari_front.png
+  left: Scuderia_Ferrari_left.png
+  top: Scuderia_Ferrari_top.png
+  right: Scuderia_Ferrari_right.png
+car:
+  aero: 93
+  engine: 92
+  chassis: 95
+  avg: 93.3
+drivers[2]:
+  - Charles_Leclerc
+  - Isabella_Ferrari

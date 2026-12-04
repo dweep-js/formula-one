@@ -1,0 +1,15 @@
+id: franco_colapinto
+name: Franco Colapinto
+number: null
+team: BWT Alpine F1
+seat: 2
+image: Franco_Colapinto.png
+ratings:
+  pace: 75
+  qualifying_pace: 78
+  racecraft: 76
+  awareness: 74
+  experience: 76
+  aggression: 86
+  defense: 83
+  overall: 78

@@ -1,0 +1,15 @@
+id: isabella_ferrari
+name: Isabella Ferrari
+number: 41
+team: Scuderia Ferrari F1
+seat: 2
+image: Isabella_Ferrari.png
+ratings:
+  pace: 90
+  qualifying_pace: 89
+  racecraft: 94
+  awareness: 84
+  experience: 82
+  aggression: 89
+  defense: 92
+  overall: 88

@@ -1,0 +1,23 @@
+id: china
+name: Shanghai International Circuit
+country: China
+location: Shanghai
+image: China_Circuit.png
+turns: 16
+round: 5
+date: 2027-04-16 to 2027-04-18
+sprint: false
+laps: 56
+rain:
+  chance: 40-50%
+  min_percent: 40
+  max_percent: 50
+direction: clockwise
+speed_trap: back straight before T14
+sectors[3]{sector,color,turns}:
+  1,red,T01-T05
+  2,blue,T06-T10
+  3,yellow,T11-T16
+zones[2]{zone,type,detection,activation}:
+  1,drs,between T11 and T12,T13-T14
+  2,drs,between T15 and T16,T16-T01

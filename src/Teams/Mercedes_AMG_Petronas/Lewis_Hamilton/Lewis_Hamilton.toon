@@ -1,0 +1,15 @@
+id: lewis_hamilton
+name: Lewis Hamilton
+number: 44
+team: Mercedes AMG-Petronas
+seat: 1
+image: Lewis_Hamilton.png
+ratings:
+  pace: 88
+  qualifying_pace: 82
+  racecraft: 94
+  awareness: 91
+  experience: 99
+  aggression: 84
+  defense: 90
+  overall: 90

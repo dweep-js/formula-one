@@ -1,0 +1,24 @@
+id: saudi_arabia
+name: Jeddah Corniche Circuit
+country: Saudi Arabia
+location: Jeddah
+image: Saudi_Arabia_Circuit.png
+turns: 27
+round: 2
+date: 2027-03-19 to 2027-03-21
+sprint: false
+laps: 50
+rain:
+  chance: Near 0
+  min_percent: 0
+  max_percent: 0
+direction: counter-clockwise
+speed_trap: between T26 and T27
+sectors[3]{sector,color,turns}:
+  1,red,T01-T12
+  2,blue,T13-T21
+  3,yellow,T22-T27
+zones[3]{zone,type,detection,activation}:
+  1,drs,between T17 and T18,T19-T22
+  2,drs,at T22,T24-T27
+  3,drs,before T27,T27-T01

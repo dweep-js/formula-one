@@ -1,0 +1,20 @@
+id: malaysia
+name: Petronas Sepang International Circuit
+country: Malaysia
+location: Sepang
+image: 2026-Malaysia-circuit-layout-scaled.png
+turns: 15
+laps: 56
+rain:
+  chance: 90%
+  min_percent: 90
+  max_percent: 90
+direction: clockwise
+speed_trap: not shown
+sectors[3]{sector,color,turns}:
+  1,dark grey,T01-T04
+  2,medium grey,T05-T08
+  3,light grey,T09-T15
+zones[2]{zone,type,detection,activation}:
+  1,drs,before T15,T15-T01
+  2,drs,unspecified,T14-T15

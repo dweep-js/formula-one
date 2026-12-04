@@ -1,0 +1,15 @@
+id: bwt_alpine
+name: BWT Alpine F1 Team
+liveries:
+  front: BWT_Alpine_front.png
+  left: BWT_Alpine_left.png
+  top: BWT_Alpine_top.png
+  right: BWT_Alpine_right.png
+car:
+  aero: 77
+  engine: 84
+  chassis: 78
+  avg: 83
+drivers[2]:
+  - Pierre_Gasly
+  - Franco_Colapinto

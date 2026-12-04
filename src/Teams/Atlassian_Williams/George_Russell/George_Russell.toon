@@ -1,0 +1,15 @@
+id: george_russell
+name: George Russell
+number: 63
+team: Atlassian Williams F1
+seat: 1
+image: George_Russell.png
+ratings:
+  pace: 93
+  qualifying_pace: 90
+  racecraft: 95
+  awareness: 89
+  experience: 87
+  aggression: 88
+  defense: 87
+  overall: 89

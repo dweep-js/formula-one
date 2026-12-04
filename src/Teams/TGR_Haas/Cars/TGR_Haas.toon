@@ -1,0 +1,15 @@
+id: tgr_haas
+name: TGR Haas F1 Team
+liveries:
+  front: TGR_Haas_front.png
+  left: TGR_Haas_left.png
+  top: TGR_Haas_top.png
+  right: TGR_Haas_right.png
+car:
+  aero: 74
+  engine: 86
+  chassis: 78
+  avg: 79.3
+drivers[2]:
+  - Andrea_Kimi_Antonelli
+  - Oliver_Bearman

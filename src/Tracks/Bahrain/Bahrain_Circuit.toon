@@ -1,0 +1,24 @@
+id: bahrain
+name: Bahrain International Circuit
+country: Bahrain
+location: Sakhir
+image: Bahrain_Circuit.png
+turns: 15
+round: 1
+date: 2027-03-12 to 2027-03-14
+sprint: true
+laps: 57
+rain:
+  chance: "Near 0, under 5%"
+  min_percent: 0
+  max_percent: 5
+direction: clockwise
+speed_trap: pit straight before T01
+sectors[3]{sector,color,turns}:
+  1,red,T01-T04
+  2,blue,T05-T11
+  3,yellow,T12-T15
+zones[3]{zone,type,detection,activation}:
+  1,drs,before T01,T03-T04
+  2,drs,between T09 and T10,T10-T11
+  3,drs,before T14,T15-T01

@@ -1,0 +1,15 @@
+id: charles_leclerc
+name: Charles Leclerc
+number: 16
+team: Scuderia Ferrari F1
+seat: 1
+image: Charles_Leclerc.png
+ratings:
+  pace: 94
+  qualifying_pace: 98
+  racecraft: 92
+  awareness: 89
+  experience: 88
+  aggression: 90
+  defense: 91
+  overall: 92

@@ -1,0 +1,20 @@
+id: russia
+name: Sochi Autodrom
+country: Russia
+location: Sochi
+image: Russia_Circuit.png
+turns: 18
+laps: 53
+rain:
+  chance: 30%
+  min_percent: 30
+  max_percent: 30
+direction: clockwise
+speed_trap: between T01 and T02
+sectors[3]{sector,color,turns}:
+  1,red,T01-T04
+  2,blue,T05-T12
+  3,yellow,T13-T18
+zones[2]{zone,type,detection,activation}:
+  1,drs,between T17 and T18,T18-T02
+  2,drs,at T10,T10-T12

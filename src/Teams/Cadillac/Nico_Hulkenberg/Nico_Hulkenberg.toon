@@ -1,0 +1,15 @@
+id: nico_hulkenberg
+name: Nico Hulkenberg
+number: null
+team: Cadillac
+seat: 2
+image: Nico_Hulkenberg.png
+ratings:
+  pace: 85
+  qualifying_pace: 88
+  racecraft: 85
+  awareness: 85
+  experience: 85
+  aggression: 85
+  defense: 86
+  overall: 85

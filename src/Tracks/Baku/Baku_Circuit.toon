@@ -1,0 +1,23 @@
+id: baku
+name: Baku City Circuit
+country: Azerbaijan
+location: Baku
+image: Baku_Circuit.png
+turns: 20
+round: 16
+date: 2027-09-24 to 2027-09-26
+sprint: false
+laps: 51
+rain:
+  chance: 40%
+  min_percent: 40
+  max_percent: 40
+direction: counter-clockwise
+speed_trap: pit straight between T20 and T01
+sectors[3]{sector,color,turns}:
+  1,red,T01-T04
+  2,blue,T05-T15
+  3,yellow,T16-T20
+zones[2]{zone,type,detection,activation}:
+  1,drs,between T02 and T03,T02-T03
+  2,drs,at T20,T20-T01

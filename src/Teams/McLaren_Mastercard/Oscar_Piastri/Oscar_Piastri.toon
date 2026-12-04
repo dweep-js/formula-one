@@ -1,0 +1,15 @@
+id: oscar_piastri
+name: Oscar Piastri
+number: null
+team: McLaren Mastercard
+seat: 2
+image: Oscar_Piastri.png
+ratings:
+  pace: 88
+  qualifying_pace: 89
+  racecraft: 92
+  awareness: 86
+  experience: 86
+  aggression: 92
+  defense: 88
+  overall: 88

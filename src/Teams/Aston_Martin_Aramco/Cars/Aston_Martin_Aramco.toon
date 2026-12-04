@@ -1,0 +1,15 @@
+id: aston_martin_aramco
+name: Aston Martin Aramco F1 Team
+liveries:
+  front: Aston_Martin_Aramco_front.png
+  left: Aston_Martin_Aramco_left.png
+  top: Aston_Martin_Aramco_top.png
+  right: Aston_Martin_Aramco_right.png
+car:
+  aero: 76
+  engine: 75
+  chassis: 69
+  avg: 73.3
+drivers[2]:
+  - Fernando_Alonso
+  - Carlos_Eduardo

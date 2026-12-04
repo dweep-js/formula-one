@@ -1,0 +1,23 @@
+id: madring
+name: Madring
+country: Spain
+location: Madrid
+image: Madring20Circuit20Map.png
+turns: 22
+round: 15
+date: 2027-09-10 to 2027-09-12
+sprint: false
+laps: 57
+rain:
+  chance: 50%
+  min_percent: 50
+  max_percent: 50
+direction: clockwise
+speed_trap: at T04
+sectors[3]{sector,color,turns}:
+  1,pink,T01-T06
+  2,yellow,T07-T15
+  3,blue,T16-T22
+zones[2]{zone,type,detection,activation}:
+  1,drs,between T21 and T22,T22-T01
+  2,drs,unspecified,T03-T04

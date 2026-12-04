@@ -1,0 +1,18 @@
+id: max_verstappen
+name: Max Verstappen
+number: 3
+team: Oracle Red Bull Racing
+seat: 1
+image: Max_Verstappen.png
+ratings:
+  pace: 97
+  qualifying_pace: 96
+  racecraft: 98
+  awareness: 91
+  experience: 87
+  aggression: 96
+  defense: 97
+  late_braking: 98
+  corner_entry: 96
+  tire_mgmt: 95
+  overall: 95

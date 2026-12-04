@@ -1,0 +1,15 @@
+id: andrea_kimi_antonelli
+name: Andrea Kimi Antonelli
+number: null
+team: TGR Haas F1
+seat: 1
+image: Andrea_Kimi_Antonelli.png
+ratings:
+  pace: 96
+  qualifying_pace: 88
+  racecraft: 93
+  awareness: 89
+  experience: 74
+  aggression: 87
+  defense: 91
+  overall: 88

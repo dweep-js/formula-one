@@ -1,0 +1,15 @@
+id: zacharie_gauthier
+name: Zacharie Gauthier
+number: 8
+team: Mercedes AMG-Petronas
+seat: 2
+image: Zacharie_Gauthier.png
+ratings:
+  pace: 98
+  qualifying_pace: 96
+  racecraft: 95
+  awareness: 89
+  experience: 90
+  aggression: 90
+  defense: 89
+  overall: 92

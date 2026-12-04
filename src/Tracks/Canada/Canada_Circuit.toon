@@ -1,0 +1,24 @@
+id: canada
+name: Circuit Gilles-Villeneuve
+country: Canada
+location: Montreal
+image: Canada_Circuit.png
+turns: 14
+round: 7
+date: 2027-05-21 to 2027-05-23
+sprint: true
+laps: 70
+rain:
+  chance: 70-80%
+  min_percent: 70
+  max_percent: 80
+direction: clockwise
+speed_trap: between T12 and T13
+sectors[3]{sector,color,turns}:
+  1,red,T01-T05
+  2,blue,T06-T10
+  3,yellow,T11-T14
+zones[3]{zone,type,detection,activation}:
+  1,drs,between T05 and T06,T07-T08
+  2,drs,between T09 and T10,T12-T13
+  3,drs,between T09 and T10,T14-T01

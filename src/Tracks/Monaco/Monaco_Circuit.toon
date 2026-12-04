@@ -1,0 +1,22 @@
+id: monaco
+name: Circuit de Monaco
+country: Monaco
+location: Monte Carlo
+image: Monaco_Circuit.png
+turns: 19
+round: 8
+date: 2027-06-04 to 2027-06-06
+sprint: true
+laps: 78
+rain:
+  chance: 40-50%
+  min_percent: 40
+  max_percent: 50
+direction: clockwise
+speed_trap: between T09 and T10
+sectors[3]{sector,color,turns}:
+  1,red,T01-T04
+  2,blue,T05-T12
+  3,yellow,T13-T19
+zones[1]{zone,type,detection,activation}:
+  1,drs,before T17,T19-T01

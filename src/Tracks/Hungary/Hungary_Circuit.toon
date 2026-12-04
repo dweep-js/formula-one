@@ -1,0 +1,23 @@
+id: hungary
+name: Hungaroring
+country: Hungary
+location: Mogyorod
+image: Hungary_Circuit.png
+turns: 14
+round: 13
+date: 2027-07-30 to 2027-08-01
+sprint: false
+laps: 70
+rain:
+  chance: 40%
+  min_percent: 40
+  max_percent: 40
+direction: clockwise
+speed_trap: pit straight before T01
+sectors[3]{sector,color,turns}:
+  1,red,T01-T03
+  2,blue,T04-T11
+  3,yellow,T12-T14
+zones[2]{zone,type,detection,activation}:
+  1,drs,before T14,T14-T01
+  2,drs,before T14,T01-T02

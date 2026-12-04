@@ -1,0 +1,25 @@
+id: singapore
+name: Marina Bay Street Circuit
+country: Singapore
+location: Singapore
+image: Singapore_Circuit.png
+turns: 19
+round: 18
+date: 2027-10-08 to 2027-10-10
+sprint: false
+laps: 62
+rain:
+  chance: 65%
+  min_percent: 65
+  max_percent: 65
+direction: counter-clockwise
+speed_trap: pit straight before T01
+sectors[3]{sector,color,turns}:
+  1,red,T01-T06
+  2,blue,T07-T13
+  3,yellow,T14-T19
+zones[4]{zone,type,detection,activation}:
+  1,drs,at T04,T05-T07
+  2,drs,between T12 and T13,T13-T14
+  3,drs,between T12 and T13,T14-T16
+  4,drs,between T17 and T18,T19-T01
