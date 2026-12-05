@@ -711,4 +711,99 @@ describe('Driver Styles, Telemetry Curves & Safety Car Physics', () => {
     expect(pd.manualErsOverride).toBe(false)
     sim.pauseRace()
   })
+
+  it('deploys Aston Martin / Mercedes Safety Car from pit lane, enforces 10-car-length rule, VSC ~60% speed, SC restarts, and extreme rain rules', () => {
+    const sim = useF1Sim()
+    sim.selectCalendarRound(0)
+    sim.setSessionType('GP')
+    sim.startRace()
+    sim.raceState.trackWetness = 0
+
+    // Advance into Lap 2 so cars are racing cleanly
+    for (let i = 0; i < 40; i++) sim.stepSimulation(0.25)
+
+    // 1. VSC slows cars to ~60% speed and disables overtaking / DRS
+    sim.clearFlags()
+    const orderBeforeVsc = sim.sortedStandings.value.slice(0, 5).map((d) => d.id)
+    sim.triggerVsc('Heavy gravel & debris across Sector 2', 5.0, { force: true })
+    expect(sim.raceState.vsc).toBe(true)
+    for (let i = 0; i < 20; i++) sim.stepSimulation(0.15)
+    const vscLeader = sim.sortedStandings.value[0]
+    expect(vscLeader.drsActive).toBe(false)
+    expect(vscLeader.speedKmh).toBeLessThanOrEqual(215)
+    expect(sim.sortedStandings.value.slice(0, 5).map((d) => d.id)).toEqual(orderBeforeVsc)
+    sim.clearFlags()
+    expect(sim.raceState.vsc).toBe(false)
+
+    // 2. Physical Safety Car (Aston Martin / Mercedes road car) exits pit lane & leader catches up
+    sim.triggerSafetyCar('Debris on main straight', 2, { brandIndex: 0 })
+    expect(sim.raceState.safetyCar).toBe(true)
+    expect(sim.raceState.safetyCarBrand).toBe('Aston Martin Vantage')
+    expect(sim.raceState.safetyCarPhase).toBe('PIT_EXIT')
+    expect(sim.safetyCarOverlay.value?.active).toBe(true)
+    for (let i = 0; i < 25; i++) sim.stepSimulation(0.2)
+    expect(['PIT_EXIT', 'ON_TRACK']).toContain(sim.raceState.safetyCarPhase)
+    expect(sim.raceState.safetyCarLeaderCaughtUp).toBe(true)
+
+    // 3. 10 F1 car-length rule: driver who joined train and falls >10 car lengths (~55m) behind loses position
+    const scOrder = sim.sortedStandings.value.filter((d) => d.status === 'RACING' || d.status === 'INJURED')
+    const p1 = scOrder[0]
+    const p2 = scOrder[1]
+    const p3 = scOrder[2]
+    p2.inScTrain = true
+    p2.progress = p1.progress - 0.015 // > 80m (> 10 car lengths on 5.4km track)
+    scOrder.slice(2).forEach((d, idx) => {
+      d.progress = p2.progress - 0.002 * (idx + 1)
+    })
+    sim.stepSimulation(0.1)
+    expect(sim.sortedStandings.value[1].id).toBe(p3.id)
+    expect(sim.raceLog.value.some((l) => l.code === 'SC PENALTY')).toBe(true)
+
+    // 4. Safety Car restart clears SC and opens restart surge window
+    sim.raceState.safetyCarLapsLeft = 0.005
+    sim.stepSimulation(0.25)
+    expect(sim.raceState.safetyCar).toBe(false)
+    expect(sim.raceState.flagStatus).toBe('GREEN')
+    expect(sim.raceState.scRestartUntilSec).toBeGreaterThan(sim.raceState.elapsedSec)
+
+    // 5. Red Flag stages Safety Car at pit exit and deploys it on automatic Red Flag clearance
+    sim.triggerRedFlag('Heavy barrier repair', 0.4)
+    expect(sim.raceState.flagStatus).toBe('RED')
+    expect(sim.raceState.safetyCarPhase).toBe('PIT_EXIT')
+    sim.stepSimulation(0.5)
+    expect(sim.raceState.flagStatus).toBe('YELLOW')
+    expect(sim.raceState.safetyCar).toBe(true)
+
+    // 6. Heavy standing water (>= 92% wet) deploys SC and postpones race if < 50% distance
+    sim.clearFlags()
+    sim.raceState.trackWetness = 95
+    for (let i = 0; i < 100; i++) {
+      sim.raceState.rainTarget = 96
+      sim.stepSimulation(0.25)
+      if (sim.raceState.postponed) break
+    }
+    expect(sim.raceState.postponed).toBe(true)
+    expect(sim.raceState.finished).toBe(true)
+    expect(sim.driverStates.value.every((d) => d.seasonPoints === 0)).toBe(true)
+
+    // 7. Heavy standing water after >= 50% distance concludes race under Safety Car with points
+    sim.setupGrid()
+    sim.startRace()
+    const halfDist = sim.activeLaps.value * 0.6
+    sim.sortedStandings.value.forEach((d, idx) => {
+      d.progress = halfDist - idx * 0.002
+      d.status = 'RACING'
+    })
+    sim.raceState.currentLap = Math.floor(halfDist) + 1
+    sim.raceState.trackWetness = 95
+    for (let i = 0; i < 100; i++) {
+      sim.raceState.rainTarget = 96
+      sim.stepSimulation(0.25)
+      if (sim.raceState.finished) break
+    }
+    expect(sim.raceState.concludedUnderSC).toBe(true)
+    expect(sim.raceState.postponed).toBe(false)
+    expect(sim.sortedStandings.value[0].seasonPoints).toBe(25)
+    sim.pauseRace()
+  })
 })

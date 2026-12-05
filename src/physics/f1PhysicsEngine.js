@@ -115,11 +115,13 @@ export function stepTireThermalModel({
   latG = 1.0,
   trackWetness = 0,
   safetyCar = false,
+  vsc = false,
   dtRaceSec = 0.25,
 }) {
   const win = TIRE_THERMAL_WINDOWS[tireId] || TIRE_THERMAL_WINDOWS.medium
   const ambientCooling = 26 + (trackWetness / 100) * 14
-  const workHeat = (Math.abs(latG) * 16 + (speedMs / 90) * 18) * win.heatGain * (safetyCar ? 0.45 : 1)
+  const neutralHeatScale = safetyCar ? 0.45 : vsc ? 0.62 : 1
+  const workHeat = (Math.abs(latG) * 16 + (speedMs / 90) * 18) * win.heatGain * neutralHeatScale
   const wetCooling = (trackWetness / 100) * (['intermediate', 'wet'].includes(tireId) ? 6 : 18)
   const targetTempC = Math.max(35, Math.min(132, ambientCooling + workHeat - wetCooling + 36))
 
@@ -231,6 +233,7 @@ export function stepErsSystem({
   brakePct = 0,
   throttlePct = 100,
   safetyCar = false,
+  vsc = false,
   dtRaceSec = 0.25,
 }) {
   const mode = ERS_MODES[ersMode] || ERS_MODES.balanced
@@ -240,12 +243,12 @@ export function stepErsSystem({
   if (cornerPhase === 'BRAKING' || brakePct > 15) {
     const regenRate = (6.0 + (brakePct / 100) * 7.5) * mode.regenScale
     nextBat = Math.min(100, nextBat + regenRate * dtRaceSec)
-  } else if (!safetyCar && throttlePct > 65 && nextBat > 4) {
+  } else if (!safetyCar && !vsc && throttlePct > 65 && nextBat > 4) {
     const deployFactor = cornerPhase === 'EXIT' ? 0.95 : cornerPhase === 'STRAIGHT' ? 0.85 : 0.2
     const drainRate = (2.6 + mode.powerScale * 5.0) * deployFactor
     nextBat = Math.max(0, nextBat - drainRate * dtRaceSec)
     ersPowerW = ERS_MAX_POWER_W * mode.powerScale * deployFactor
-  } else if (safetyCar) {
+  } else if (safetyCar || vsc) {
     nextBat = Math.min(100, nextBat + 1.8 * dtRaceSec)
   }
 
@@ -282,6 +285,7 @@ export function stepF1VehiclePhysics({
   frontWingDamage = false,
   trackWetness = 0,
   safetyCar = false,
+  vsc = false,
   speedCapKmh = 375,
   dtRaceSec = 0.25,
 }) {
@@ -306,6 +310,7 @@ export function stepF1VehiclePhysics({
       latG: Math.min(5.6, preLatG),
       trackWetness,
       safetyCar,
+      vsc,
       dtRaceSec: safeDt,
     })
     curTempC = thermal.tempC
@@ -327,10 +332,11 @@ export function stepF1VehiclePhysics({
       tireWear: tireWear,
     })
 
+    const vscScale = vsc ? 0.6 : 1.0
     const physicalTargetMs = Math.min(
       speedCapKmh / 3.6,
-      targetCornerKmh / 3.6,
-      aero.cornerMaxMs,
+      (targetCornerKmh * vscScale) / 3.6,
+      aero.cornerMaxMs * (vsc ? 0.64 : 1.0),
     )
 
     let throttlePct = 0
@@ -340,8 +346,8 @@ export function stepF1VehiclePhysics({
     } else {
       throttlePct = Math.min(100, Math.round(72 + ((physicalTargetMs - vMs) / 18) * 28))
     }
-    if (safetyCar && vMs > physicalTargetMs * 0.96) {
-      throttlePct = 28
+    if ((safetyCar || vsc) && vMs > physicalTargetMs * 0.96) {
+      throttlePct = vsc ? 42 : 28
     }
 
     const ers = stepErsSystem({
@@ -351,6 +357,7 @@ export function stepF1VehiclePhysics({
       brakePct,
       throttlePct,
       safetyCar,
+      vsc,
       dtRaceSec: safeDt,
     })
     curErs = ers.ersBattery
@@ -511,7 +518,7 @@ export function stepF1CannonRaceWorld(cannonState, carInputs = [], dtRaceSec = 0
   for (const input of carInputs) {
     const body = cannonState.bodies.get(input.id)
     if (!body || !input.active) continue
-    if (Math.abs(input.progress - body.lastSimProgress) > 0.0025) {
+    if (Math.abs(input.progress - body.lastSimProgress) > 0.0004) {
       body.position.x = input.progress * trackLen
       body.velocity.x = Math.max(0, (input.currentSpeedKmh || 0) / 3.6)
     }

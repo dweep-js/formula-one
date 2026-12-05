@@ -480,7 +480,12 @@ export function project3DPoint(wx, wy, wz, cam) {
  * Builds the full depth-sorted 3D SVG scene (black 3D perspective grid, ground shadow,
  * 3D viaduct pillars & side walls, seamless 3D asphalt deck, kerbs, DRS zones, start gantry, and 3D cars).
  */
-export function buildProjected3DScene(model3d, cam, cars = [], { isWet = false, atStart = false } = {}) {
+export function buildProjected3DScene(
+  model3d,
+  cam,
+  cars = [],
+  { isWet = false, atStart = false, safetyCar = null } = {},
+) {
   const gridLines = []
   const gridStep = 10
   const gridHalfX = 110
@@ -747,6 +752,27 @@ export function buildProjected3DScene(model3d, cam, cars = [], { isWet = false, 
       scale: carScale,
       atStart,
     })
+  }
+
+  // Project physical Safety Car (Aston Martin / Mercedes road car) when active
+  if (safetyCar && safetyCar.active) {
+    const pt = sample3DCircuitPoint(model3d, safetyCar.progress, safetyCar.lateralWorld || 0)
+    const proj = project3DPoint(pt.wx, pt.wy, pt.wz + 0.38, cam)
+    const shadow = project3DPoint(pt.wx, pt.wy, pt.wz + 0.03, cam)
+    if (proj.visible) {
+      const scScale = Math.max(0.72, Math.min(1.62, proj.scale * 1.02))
+      drawables.push({
+        kind: 'safetyCar',
+        key: 'safety-car-road',
+        depth: proj.depth - 0.76,
+        safetyCar,
+        sx: proj.sx,
+        sy: proj.sy,
+        shadowSx: shadow.sx,
+        shadowSy: shadow.sy,
+        scale: scScale,
+      })
+    }
   }
 
   // Painter's algorithm: farthest first -> nearest last

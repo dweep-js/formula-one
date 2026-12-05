@@ -37,8 +37,8 @@ export const F1_RULES_EXPLAINED = [
     body: 'DRS is available to ALL drivers during Free Practice (FP1/FP2/FP3) and Qualifying (SQ/QUALI). In Sprint & Grand Prix races, DRS is disabled for the P1 race leader — they can only get DRS by dropping back to P2 and staying within 1.0s of the new leader.',
   },
   {
-    title: 'Yellow Flags, Red Flags & Safety Car',
-    body: 'NO overtaking is permitted under Yellow Flags, Safety Car, or Red Flags. Yellow Flags neutralize battles on track; Red Flags suspend racing immediately until Race Control clears the circuit for a restart.',
+    title: 'Safety Car, VSC, Restarts & Extreme Rain',
+    body: 'NO overtaking is permitted under Yellow Flags, VSC, Safety Car, or Red Flags. The Safety Car (an Aston Martin Vantage or Mercedes-AMG GT road car) exits the pit lane for ~2 laps: the leader must catch up and every car must stay within 10 F1 car lengths (~55m) or lose their position. Virtual Safety Car (VSC) slows cars to ~60% pace for gravel/multi-point debris. When the Safety Car pits, restarts allow big multi-place jumps (e.g. P4 to P1). Under torrential standing water unsafe even for Full Wets, the Safety Car deploys and the race may be concluded under Safety Car or postponed.',
   },
   {
     title: 'Pace, Aggression, Defense & Switchbacks',
@@ -65,6 +65,7 @@ export function buildCommentaryLine(eventType, ctx = {}) {
     sessionLabel = 'GRAND PRIX',
     stage = 'GP',
     poleName = driverName,
+    safetyCarBrand = 'Aston Martin Vantage',
   } = ctx
 
   switch (eventType) {
@@ -208,7 +209,47 @@ export function buildCommentaryLine(eventType, ctx = {}) {
       return {
         speaker: COMMENTATORS.crofty,
         tone: 'warn',
-        text: `SAFETY CAR & YELLOW FLAGS! ${reason ? `${reason} — ` : ''}NO overtaking allowed as the pack bunches behind the leader on Lap ${lap}.`,
+        text: `SAFETY CAR DEPLOYED! The ${safetyCarBrand} exits the pit lane on Lap ${lap}${reason ? ` (${reason})` : ''} — leader must catch up, NO overtaking, stay within 10 car lengths!`,
+      }
+    }
+
+    case 'VSC': {
+      return {
+        speaker: COMMENTATORS.brundle,
+        tone: 'warn',
+        text: `VIRTUAL SAFETY CAR! ${reason ? `${reason} — ` : ''}Cars slowed to ~60% delta speed across the circuit on Lap ${lap}, NO overtaking allowed!`,
+      }
+    }
+
+    case 'VSC_ENDING': {
+      return {
+        speaker: COMMENTATORS.crofty,
+        tone: 'hype',
+        text: `VSC ENDING! Green flag panels illuminate at ${trackName} — back to full racing speed!`,
+      }
+    }
+
+    case 'SC_TEN_CAR_PENALTY': {
+      return {
+        speaker: COMMENTATORS.karun,
+        tone: 'warn',
+        text: `${driverName} fell more than 10 F1 car lengths behind under the Safety Car and loses position to ${passedName}!`,
+      }
+    }
+
+    case 'SC_CONCLUDED': {
+      return {
+        speaker: COMMENTATORS.crofty,
+        tone: 'critical',
+        text: `RACE CONCLUDED UNDER THE SAFETY CAR! ${reason ? `${reason} — ` : ''}${driverName} leads the field across the line to take victory on Lap ${lap}!`,
+      }
+    }
+
+    case 'RACE_POSTPONED': {
+      return {
+        speaker: COMMENTATORS.crofty,
+        tone: 'critical',
+        text: `RACE POSTPONED on Lap ${lap}! ${reason || 'Standing water is far too heavy even for Full Wet tires — unsafe to continue.'}`,
       }
     }
 

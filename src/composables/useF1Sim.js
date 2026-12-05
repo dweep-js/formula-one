@@ -35,6 +35,12 @@ import {
 export const GP_POINTS_TABLE = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1]
 export const SPRINT_POINTS_TABLE = [8, 7, 6, 5, 4, 3, 2, 1]
 export const MAX_STAT = 100
+export const F1_CAR_LENGTH_M = 5.5
+export const SC_MAX_CAR_LENGTHS = 10
+export const SAFETY_CAR_FLEET = [
+  { make: 'ASTON', brand: 'Aston Martin Vantage', shortLabel: 'SC·AM', color: '#006f62', accent: '#cde600' },
+  { make: 'MERC', brand: 'Mercedes-AMG GT', shortLabel: 'SC·MB', color: '#d8dee9', accent: '#f38ba8' },
+]
 export const MIN_STAT = 1
 
 export function clampStat(value, min = MIN_STAT, max = MAX_STAT) {
@@ -185,6 +191,10 @@ export function useF1Sim() {
       ersBattery: 100,
       ersMode: 'balanced',
       manualErsOverride: false,
+      inScTrain: false,
+      scGapCarLengths: 0,
+      restartBoost: 1.0,
+      scPenaltyCooldownSec: -10,
       tireTempC: 86,
       fuelKg: 104,
       telemetry: {
@@ -223,6 +233,21 @@ export function useF1Sim() {
     safetyCar: false,
     safetyCarLapsLeft: 0,
     safetyCarReason: '',
+    safetyCarBrand: SAFETY_CAR_FLEET[0].brand,
+    safetyCarMake: SAFETY_CAR_FLEET[0].make,
+    safetyCarPhase: 'IDLE', // IDLE | PIT_EXIT | ON_TRACK | PIT_IN
+    safetyCarProgress: 0,
+    safetyCarLateral: 0,
+    safetyCarSpeedKmh: 0,
+    safetyCarLeaderCaughtUp: false,
+    vsc: false,
+    vscTimerSec: 0,
+    vscReason: '',
+    scRestartUntilSec: -10,
+    extremeRainScSec: 0,
+    concludedUnderSC: false,
+    postponed: false,
+    postponedReason: '',
     flagStatus: 'GREEN', // GREEN | YELLOW | RED
     flagReason: '',
     flagTimerSec: 0,
@@ -245,6 +270,7 @@ export function useF1Sim() {
   let lastDefenseCommentarySec = -10
   let lastSafetyCarTriggeredSec = -120
   let lastSafetyCarClearedSec = -120
+  let lastVscTriggeredSec = -90
   const pairPassCooldown = new Map()
   let timerId = null
 
@@ -336,6 +362,28 @@ export function useF1Sim() {
   const circuitSampler = ref(null)
   const circuit3dModel = computed(() => buildCircuit3DModel(currentTrack.value))
   let cannonWorld = null
+
+  const safetyCarOverlay = computed(() => {
+    if (!raceState.safetyCar && raceState.safetyCarPhase === 'IDLE') return null
+    const fleetSpec =
+      SAFETY_CAR_FLEET.find((f) => f.make === raceState.safetyCarMake) || SAFETY_CAR_FLEET[0]
+    return {
+      active: raceState.safetyCar || raceState.safetyCarPhase !== 'IDLE',
+      brand: fleetSpec.brand,
+      make: fleetSpec.make,
+      shortLabel: fleetSpec.shortLabel,
+      phase: raceState.safetyCarPhase,
+      progress: raceState.safetyCarProgress,
+      lateralWorld: Math.max(
+        -MAX_CAR_LATERAL_WORLD,
+        Math.min(MAX_CAR_LATERAL_WORLD, raceState.safetyCarLateral || 0),
+      ),
+      speedKmh: Math.round(raceState.safetyCarSpeedKmh || 0),
+      color: fleetSpec.color,
+      accent: fleetSpec.accent,
+      leaderCaughtUp: raceState.safetyCarLeaderCaughtUp,
+    }
+  })
 
   const trackCarsOverlay = computed(() => {
     const model3d = circuit3dModel.value
@@ -459,7 +507,8 @@ export function useF1Sim() {
     if (w < 15) return 'Dry'
     if (w < 45) return 'Damp / Slippery'
     if (w < 75) return 'Wet Rain'
-    return 'Heavy Storm'
+    if (w < 92) return 'Heavy Storm'
+    return 'Torrential (Standing Water)'
   }
 
   function smartTireForWetness(w, pref = 'medium') {
@@ -595,6 +644,19 @@ export function useF1Sim() {
     raceState.safetyCar = false
     raceState.safetyCarLapsLeft = 0
     raceState.safetyCarReason = ''
+    raceState.safetyCarPhase = 'IDLE'
+    raceState.safetyCarProgress = 0
+    raceState.safetyCarLateral = 0
+    raceState.safetyCarSpeedKmh = 0
+    raceState.safetyCarLeaderCaughtUp = false
+    raceState.vsc = false
+    raceState.vscTimerSec = 0
+    raceState.vscReason = ''
+    raceState.scRestartUntilSec = -10
+    raceState.extremeRainScSec = 0
+    raceState.concludedUnderSC = false
+    raceState.postponed = false
+    raceState.postponedReason = ''
     raceState.flagStatus = 'GREEN'
     raceState.flagReason = ''
     raceState.flagTimerSec = 0
@@ -605,6 +667,7 @@ export function useF1Sim() {
     lastDefenseCommentarySec = -10
     lastSafetyCarTriggeredSec = -120
     lastSafetyCarClearedSec = -120
+    lastVscTriggeredSec = -90
     pairPassCooldown.clear()
     weekendState.stage = sessionType.value === 'SPRINT' ? 'SPRINT' : 'GP'
 
@@ -662,6 +725,10 @@ export function useF1Sim() {
       d.ersBattery = 100
       d.ersMode = 'balanced'
       d.manualErsOverride = false
+      d.inScTrain = false
+      d.scGapCarLengths = 0
+      d.restartBoost = 1.0
+      d.scPenaltyCooldownSec = -10
       d.weekendForm = (Math.random() - 0.5) * 0.009 // +/-0.45% setup & weekend form variance
       d.launchSkill = 1.0 - i * 0.006 + (Math.random() - 0.5) * 0.025
       d.rhythmOffset = (Math.random() - 0.5) * 0.014
@@ -914,73 +981,235 @@ export function useF1Sim() {
     addCommentary('YELLOW_FLAG', { reason, lap: Math.max(1, raceState.currentLap) })
   }
 
+  function triggerVsc(reason = 'Heavy gravel and multi-point track debris', durationSec = 8.0, { force = false } = {}) {
+    if (raceState.vsc || raceState.safetyCar || raceState.finished || raceState.flagStatus === 'RED') return
+    if (!force && raceState.elapsedSec - lastVscTriggeredSec < 75) return
+    lastVscTriggeredSec = raceState.elapsedSec
+    raceState.vsc = true
+    raceState.vscReason = reason
+    raceState.vscTimerSec = Math.max(2.0, durationSec)
+    raceState.flagStatus = 'YELLOW'
+    raceState.flagReason = reason
+    addLog(
+      'RACE',
+      `VIRTUAL SAFETY CAR (VSC) — ${reason.toUpperCase()} (~60% PACE • NO OVERTAKING)`,
+      Math.max(1, raceState.currentLap),
+      'VSC',
+    )
+    addCommentary('VSC', { reason, lap: Math.max(1, raceState.currentLap) })
+  }
+
   function triggerRedFlag(reason, durationSec = 6.0) {
     if (raceState.finished) return
+    const fleetSpec = SAFETY_CAR_FLEET[Math.floor(Math.random() * SAFETY_CAR_FLEET.length)]
+    const leader = sortedStandings.value.find((d) => ['RACING', 'INJURED', 'PIT'].includes(d.status)) || sortedStandings.value[0]
     raceState.flagStatus = 'RED'
     raceState.flagReason = reason
     raceState.flagTimerSec = durationSec
     raceState.safetyCar = false
     raceState.safetyCarLapsLeft = 0
+    raceState.vsc = false
+    raceState.vscTimerSec = 0
+    raceState.vscReason = ''
+    raceState.safetyCarBrand = fleetSpec.brand
+    raceState.safetyCarMake = fleetSpec.make
+    raceState.safetyCarPhase = 'PIT_EXIT'
+    raceState.safetyCarProgress = (leader?.progress || 0) + 0.015
+    raceState.safetyCarLateral = MAX_CAR_LATERAL_WORLD * 0.9
+    raceState.safetyCarSpeedKmh = 0
+    raceState.safetyCarLeaderCaughtUp = false
     lastSafetyCarClearedSec = raceState.elapsedSec
     addLog(
       'RACE',
-      `RED FLAG — SESSION SUSPENDED (${reason.toUpperCase()} — NO OVERTAKING)`,
+      `RED FLAG — SESSION SUSPENDED (${reason.toUpperCase()} — ${fleetSpec.brand.toUpperCase()} SAFETY CAR AT PIT EXIT • NO OVERTAKING)`,
       Math.max(1, raceState.currentLap),
       'RED FLAG',
     )
-    addCommentary('RED_FLAG', { reason, lap: Math.max(1, raceState.currentLap) })
+    addCommentary('RED_FLAG', {
+      reason,
+      lap: Math.max(1, raceState.currentLap),
+      safetyCarBrand: fleetSpec.brand,
+    })
   }
 
   function clearFlags() {
-    if (raceState.flagStatus === 'GREEN') return
+    if (raceState.flagStatus === 'GREEN' && !raceState.safetyCar && !raceState.vsc) return
     const wasRed = raceState.flagStatus === 'RED'
+    const wasVsc = raceState.vsc
     raceState.flagStatus = 'GREEN'
     raceState.flagReason = ''
     raceState.flagTimerSec = 0
     raceState.safetyCar = false
     raceState.safetyCarLapsLeft = 0
+    raceState.safetyCarPhase = 'IDLE'
+    raceState.safetyCarSpeedKmh = 0
+    raceState.safetyCarLeaderCaughtUp = false
+    raceState.vsc = false
+    raceState.vscTimerSec = 0
+    raceState.vscReason = ''
     lastSafetyCarClearedSec = raceState.elapsedSec
     addLog(
       'RACE',
-      wasRed ? 'RED FLAG CLEARED — GREEN FLAG RESTART' : 'TRACK CLEAR — GREEN FLAG RACING RESUMES',
+      wasRed
+        ? 'RED FLAG CLEARED — GREEN FLAG RESTART'
+        : wasVsc
+          ? 'VSC ENDING — GREEN FLAG RACING RESUMES'
+          : 'TRACK CLEAR — GREEN FLAG RACING RESUMES',
       Math.max(1, raceState.currentLap),
       'GREEN',
     )
-    addCommentary(wasRed ? 'RED_FLAG_RESTART' : 'SC_RESTART', { lap: Math.max(1, raceState.currentLap) })
+    addCommentary(wasRed ? 'RED_FLAG_RESTART' : wasVsc ? 'VSC_ENDING' : 'SC_RESTART', {
+      lap: Math.max(1, raceState.currentLap),
+    })
   }
 
-  function triggerSafetyCar(reason, laps = 2) {
-    if (raceState.safetyCar || raceState.finished || raceState.flagStatus === 'RED') return
-    if (raceState.elapsedSec - lastSafetyCarTriggeredSec < 90) return
+  function triggerSafetyCar(reason, laps = 2, { brandIndex = null, fromRedFlag = false } = {}) {
+    if (raceState.safetyCar || raceState.finished) return
+    if (raceState.flagStatus === 'RED' && !fromRedFlag) return
+    if (!fromRedFlag && raceState.elapsedSec - lastSafetyCarTriggeredSec < 90) return
     const totalLaps = activeLaps.value
     if (raceState.currentLap >= totalLaps - 1) return
     lastSafetyCarTriggeredSec = raceState.elapsedSec
+
+    // Upgrade from VSC cleanly if VSC was active
+    raceState.vsc = false
+    raceState.vscTimerSec = 0
+    raceState.vscReason = ''
+
+    const chosenIdx =
+      brandIndex !== null && SAFETY_CAR_FLEET[brandIndex]
+        ? brandIndex
+        : Math.floor(Math.random() * SAFETY_CAR_FLEET.length)
+    const fleetSpec = SAFETY_CAR_FLEET[chosenIdx]
+    const leader = sortedStandings.value.find((d) => ['RACING', 'INJURED', 'PIT'].includes(d.status)) || sortedStandings.value[0]
+    const leaderProg = leader?.progress || 0
+
+    for (const d of driverStates.value) {
+      d.inScTrain = false
+      d.scGapCarLengths = 0
+    }
+
     raceState.safetyCar = true
     raceState.safetyCarLapsLeft = laps
     raceState.safetyCarReason = reason
+    raceState.safetyCarBrand = fleetSpec.brand
+    raceState.safetyCarMake = fleetSpec.make
+    raceState.safetyCarPhase = 'PIT_EXIT'
+    raceState.safetyCarProgress = leaderProg + 0.02
+    raceState.safetyCarLateral = MAX_CAR_LATERAL_WORLD * 0.9
+    raceState.safetyCarSpeedKmh = 95
+    raceState.safetyCarLeaderCaughtUp = false
     raceState.flagStatus = 'YELLOW'
     raceState.flagReason = reason
     addLog(
       'RACE',
-      `SAFETY CAR & YELLOW FLAG — ${reason.toUpperCase()} (${laps.toFixed(1)}L — NO OVERTAKING)`,
+      `SAFETY CAR (${fleetSpec.brand.toUpperCase()} ROAD CAR) EXITS PIT LANE — ${reason.toUpperCase()} (${laps.toFixed(1)}L • NO OVERTAKING • 10-CAR LIMIT)`,
       Math.max(1, raceState.currentLap),
       'SAFETY CAR',
     )
-    addCommentary('SAFETY_CAR', { reason, lap: Math.max(1, raceState.currentLap) })
+    addCommentary('SAFETY_CAR', {
+      reason,
+      lap: Math.max(1, raceState.currentLap),
+      safetyCarBrand: fleetSpec.brand,
+    })
+  }
+
+  function postponeRace(reason = 'Extreme standing water — track unsafe even for Full Wets') {
+    if (raceState.finished || raceState.postponed) return
+    raceState.postponed = true
+    raceState.postponedReason = reason
+    raceState.finished = true
+    raceState.running = false
+    raceState.paused = false
+    raceState.safetyCar = false
+    raceState.safetyCarPhase = 'IDLE'
+    raceState.safetyCarLapsLeft = 0
+    raceState.vsc = false
+    raceState.vscTimerSec = 0
+    raceState.flagStatus = 'RED'
+    raceState.flagReason = reason
+    stopLoop()
+    for (const d of driverStates.value) {
+      d.speedKmh = 0
+      d.drsActive = false
+      d.telemetry.speedKmh = 0
+      d.telemetry.throttlePct = 0
+      d.telemetry.brakePct = 0
+    }
+    addLog(
+      'RAIN',
+      `RACE POSTPONED — ${reason.toUpperCase()} (NO POINTS AWARDED)`,
+      Math.max(1, raceState.currentLap),
+      'POSTPONED',
+    )
+    addCommentary('RACE_POSTPONED', {
+      reason,
+      lap: Math.max(1, raceState.currentLap),
+    })
+  }
+
+  function concludeRaceUnderSafetyCar(reason = 'Extreme standing water — race concluded under Safety Car') {
+    if (raceState.finished) return
+    raceState.concludedUnderSC = true
+    const ranked = sortedStandings.value
+    const nowTime = raceState.elapsedSec
+    ranked.forEach((d, idx) => {
+      if (['READY', 'RACING', 'PIT', 'INJURED'].includes(d.status)) {
+        d.status = 'FINISHED'
+        d.finishedLapTime = nowTime + idx * 0.04
+      }
+    })
+    addLog(
+      'FINISH',
+      `RACE CONCLUDED UNDER SAFETY CAR — ${reason.toUpperCase()}`,
+      Math.max(1, raceState.currentLap),
+      'SC FINISH',
+    )
+    addCommentary('SC_CONCLUDED', {
+      driverName: ranked[0]?.name || 'Leader',
+      reason,
+      lap: Math.max(1, raceState.currentLap),
+    })
+    finishRace()
+  }
+
+  function applySafetyCarRestartLaunch(totalLaps) {
+    raceState.scRestartUntilSec = raceState.elapsedSec + 5.5
+    const active = sortedStandings.value.filter((d) => d.status === 'RACING' || d.status === 'INJURED')
+    active.forEach((d) => {
+      const tireGripBonus =
+        d.tire === 'soft' ? 0.032 : d.tire === 'medium' ? 0.014 : d.tire === 'intermediate' || d.tire === 'wet' ? 0.018 : 0
+      const freshBonus = Math.max(0, (45 - (d.tireWear || 0)) / 100) * 0.025
+      const skill =
+        ((d.ratings.racecraft || 85) * 0.35 +
+          (d.ratings.aggression || 85) * 0.35 +
+          (d.ratings.throttle_control || 85) * 0.3 -
+          82) /
+        420
+      const luck = (Math.random() - 0.45) * 0.05
+      const boost = Math.max(0.96, Math.min(1.12, 1.0 + tireGripBonus + freshBonus + skill + luck))
+      d.restartBoost = totalLaps > 0 ? boost : 1.0
+      d.inScTrain = false
+      d.scGapCarLengths = 0
+    })
   }
 
   function stepSimulation(dtSec) {
+    if (raceState.finished || raceState.postponed) return
+
     const track = currentTrack.value
     const totalLaps = activeLaps.value
     const sampler = circuitSampler.value
     const profile = sampler?.profile || getCircuitProfile(track.folder)
+    const trackLengthM = Math.max(500, (profile.lengthKm || 5.4) * 1000)
     const raceDt = dtSec * TIME_SCALE
     const realLapSec = (profile.lengthKm / Math.max(120, profile.avgSpeedKmh)) * 3600
 
     raceState.elapsedSec += dtSec
     const stepNorm = dtSec / 0.25
 
-    // Handle Red Flag suspension: freeze cars and disallow all overtaking until cleared
+    // Handle Red Flag suspension: freeze cars and disallow all overtaking until cleared;
+    // when cleared automatically, the staged Aston Martin / Mercedes Safety Car exits pit lane.
     if (raceState.flagStatus === 'RED') {
       raceState.flagTimerSec = Math.max(0, (raceState.flagTimerSec || 0) - dtSec)
       for (const d of driverStates.value) {
@@ -993,13 +1222,29 @@ export function useF1Sim() {
         }
       }
       if (raceState.flagTimerSec <= 0) {
+        const prevReason = raceState.flagReason || 'Red flag track clear'
+        const brandIdx = SAFETY_CAR_FLEET.findIndex((f) => f.make === raceState.safetyCarMake)
         clearFlags()
+        if (raceState.currentLap < totalLaps - 1 && !raceState.postponed) {
+          triggerSafetyCar(`${prevReason} (Red flag restart)`, 1.5, {
+            brandIndex: brandIdx >= 0 ? brandIdx : null,
+            fromRedFlag: true,
+          })
+        }
       }
       return
     }
 
-    // Countdown standalone Yellow Flag when not driven by Safety Car
-    if (raceState.flagStatus === 'YELLOW' && !raceState.safetyCar) {
+    // Countdown Virtual Safety Car (VSC)
+    if (raceState.vsc) {
+      raceState.vscTimerSec = Math.max(0, (raceState.vscTimerSec || 0) - dtSec)
+      if (raceState.vscTimerSec <= 0) {
+        clearFlags()
+      }
+    }
+
+    // Countdown standalone Yellow Flag when not driven by Safety Car or VSC
+    if (raceState.flagStatus === 'YELLOW' && !raceState.safetyCar && !raceState.vsc) {
       raceState.flagTimerSec = Math.max(0, (raceState.flagTimerSec || 0) - dtSec)
       if (raceState.flagTimerSec <= 0) {
         clearFlags()
@@ -1013,7 +1258,7 @@ export function useF1Sim() {
       const rMax = cal?.rainMax ?? track.rain?.max_percent ?? 10
       const rainChance = Math.max(8, (rMin + rMax) / 2)
       if (Math.random() * 100 < rainChance * 0.8) {
-        raceState.rainTarget = Math.min(95, Math.max(28, raceState.rainTarget + (Math.random() * 44 - 8)))
+        raceState.rainTarget = Math.min(97, Math.max(28, raceState.rainTarget + (Math.random() * 44 - 8)))
       } else {
         raceState.rainTarget = Math.max(0, raceState.rainTarget - 22)
       }
@@ -1028,7 +1273,10 @@ export function useF1Sim() {
     raceState.weatherLabel = weatherLabelFromWetness(raceState.trackWetness)
     if (raceState.weatherLabel !== prevLabel) {
       const wetPct = Math.round(raceState.trackWetness)
-      if (wetPct >= 70) {
+      if (wetPct >= 88) {
+        addLog('RAIN', `TORRENTIAL STANDING WATER (${wetPct}% WET) — UNSAFE EVEN FOR FULL WETS`, raceState.currentLap, 'WEATHER')
+        addCommentary('RAIN', { reason: `Standing water everywhere at ${track.name} (${wetPct}% wet) — even Full Wets are aquaplaning! Safety Car incoming!` })
+      } else if (wetPct >= 70) {
         addLog('RAIN', `HEAVY STORM (${wetPct}% WET) — TRACK LOW GRIP`, raceState.currentLap, 'WEATHER')
         addCommentary('RAIN', { reason: `Heavy rain hitting ${track.name} (${wetPct}% wet) — Full Wets could be needed soon!` })
       } else if (wetPct >= 25) {
@@ -1040,6 +1288,32 @@ export function useF1Sim() {
       }
     }
 
+    // Extreme rain / standing water Safety Car deployment, conclusion under SC, or postponement
+    // (only when standing water exceeds even Full Wet tire capability: >= 92% wetness)
+    const preLeaderProg = sortedStandings.value[0]?.progress || 0
+    if (raceState.trackWetness >= 92) {
+      if (!raceState.safetyCar && raceState.flagStatus === 'GREEN' && raceState.currentLap < totalLaps - 1) {
+        triggerSafetyCar('Torrential rain & standing water beyond full wet capability', 2, {
+          fromRedFlag: true,
+        })
+      }
+      if (raceState.safetyCar && raceState.trackWetness >= 93) {
+        raceState.extremeRainScSec += dtSec
+        const criticalHoldSec = raceState.trackWetness >= 95 ? 18 : 26
+        if (raceState.extremeRainScSec >= criticalHoldSec) {
+          if (preLeaderProg < totalLaps * 0.5) {
+            postponeRace('Torrential standing water — race postponed for safety')
+            return
+          } else {
+            concludeRaceUnderSafetyCar('Torrential standing water — race concluded under Safety Car')
+            return
+          }
+        }
+      }
+    } else if (raceState.trackWetness < 86) {
+      raceState.extremeRainScSec = Math.max(0, raceState.extremeRainScSec - dtSec * 0.5)
+    }
+
     const prevRanked = sortedStandings.value
     const prevOrder = prevRanked.map((d) => d.id)
     const leaderPrevProg = prevRanked[0]?.progress || 0
@@ -1047,6 +1321,45 @@ export function useF1Sim() {
     const aheadByDriver = new Map()
     for (let i = 1; i < activeOrder.length; i++) {
       aheadByDriver.set(activeOrder[i].id, activeOrder[i - 1])
+    }
+
+    // Physical Safety Car (Aston Martin / Mercedes road car) kinematics on track
+    if (raceState.safetyCar) {
+      const leadCar = activeOrder.find((d) => d.status === 'RACING' || d.status === 'INJURED') || activeOrder[0]
+      const leadProg = leadCar?.progress || 0
+      if (raceState.safetyCarLapsLeft <= 0.14) {
+        raceState.safetyCarPhase = 'PIT_IN'
+        raceState.safetyCarLateral = Math.min(
+          MAX_CAR_LATERAL_WORLD * 0.92,
+          (raceState.safetyCarLateral || 0) + 1.8 * dtSec,
+        )
+      } else if (raceState.safetyCarPhase === 'PIT_EXIT') {
+        raceState.safetyCarLateral = (raceState.safetyCarLateral || 0) * Math.max(0, 1 - 1.9 * dtSec)
+        if (Math.abs(raceState.safetyCarLateral) < 0.14) {
+          raceState.safetyCarLateral = 0
+          raceState.safetyCarPhase = 'ON_TRACK'
+        }
+      } else {
+        raceState.safetyCarPhase = 'ON_TRACK'
+        raceState.safetyCarLateral = 0
+      }
+
+      const scLeadGapM = (raceState.safetyCarProgress - leadProg) * trackLengthM
+      if (scLeadGapM <= 30) {
+        raceState.safetyCarLeaderCaughtUp = true
+      }
+      const targetScSpeedKmh = !raceState.safetyCarLeaderCaughtUp && scLeadGapM > 30
+        ? 112
+        : raceState.trackWetness >= 75
+          ? 124
+          : 138
+      raceState.safetyCarSpeedKmh = targetScSpeedKmh
+      raceState.safetyCarProgress += ((targetScSpeedKmh / 3.6) / trackLengthM) * raceDt
+      // Keep Safety Car in front of the race leader while deployed on track
+      const minAheadProg = leadProg + 12 / trackLengthM
+      if (raceState.safetyCarPhase !== 'PIT_IN' && raceState.safetyCarProgress < minAheadProg) {
+        raceState.safetyCarProgress = minAheadProg
+      }
     }
 
     const wetNorm = raceState.trackWetness / 100
@@ -1201,7 +1514,9 @@ export function useF1Sim() {
       const gapAheadSec = gapAheadLaps !== null ? gapAheadLaps * realLapSec : null
 
       const lapFrac = ((d.progress % 1) + 1) % 1
-      const isFlagNeutralized = raceState.safetyCar || raceState.flagStatus !== 'GREEN'
+      const isFlagNeutralized = raceState.safetyCar || raceState.vsc || raceState.flagStatus !== 'GREEN'
+      const inScRestartWindow =
+        !isFlagNeutralized && raceState.elapsedSec < (raceState.scRestartUntilSec || -10)
 
       // Rare Max Goatstappen tactical drop-back from P1 -> P2 within 1s to grab DRS
       if (
@@ -1279,10 +1594,15 @@ export function useF1Sim() {
 
       let inBattle = false
       let battleCapKmh = profile.topSpeedKmh + 26
-      let battleSurge = raceState.elapsedSec < (d.overtakeCommitUntilSec || -10) ? 1.015 : 1.0
+      let battleSurge =
+        inScRestartWindow
+          ? d.restartBoost || 1.0
+          : raceState.elapsedSec < (d.overtakeCommitUntilSec || -10)
+            ? 1.015
+            : 1.0
       if (ahead && gapAheadSec !== null && gapAheadSec <= 1.15) {
         if (isFlagNeutralized) {
-          // Strict NO overtaking under Yellow/Red Flags or Safety Car
+          // Strict NO overtaking under Yellow/Red Flags, VSC, or Safety Car
           if (gapAheadLaps < 0.0055) {
             battleCapKmh = Math.min(battleCapKmh, Math.max(90, (ahead.speedKmh || 140) * 0.975))
           }
@@ -1342,14 +1662,17 @@ export function useF1Sim() {
           }
 
           const recentlyOvertaken =
-            d.justOvertakenBy?.driverId === ahead.id && elapsedSincePass >= 0 && elapsedSincePass < 2.2
+            !inScRestartWindow &&
+            d.justOvertakenBy?.driverId === ahead.id &&
+            elapsedSincePass >= 0 &&
+            elapsedSincePass < 2.2
 
           if (recentlyOvertaken) {
             // Brief settle after being passed so cars don't micro-flicker on the same frame
             battleCapKmh = Math.min(battleCapKmh, (ahead.speedKmh || 240) * 0.99)
           } else if (canCounterSteal) {
             battleSurge = Math.max(battleSurge, 1.022)
-          } else if (!d.drsActive && !tireAdvantage && defPower > attPower + 3.2 && gapAheadSec <= 0.35) {
+          } else if (!inScRestartWindow && !d.drsActive && !tireAdvantage && defPower > attPower + 3.2 && gapAheadSec <= 0.35) {
             // Enough defense and pace holds the position
             battleCapKmh = Math.min(battleCapKmh, (ahead.speedKmh || 240) * 0.992)
             if (gapAheadSec <= 0.25 && Math.random() < 0.08 * dtSec) {
@@ -1370,9 +1693,25 @@ export function useF1Sim() {
       }
 
       if (raceState.safetyCar) {
-        const behindLeader = leaderPrevProg - d.progress
-        const scCap = behindLeader > 0.035 ? 185 : 148
-        battleCapKmh = Math.min(battleCapKmh, scCap)
+        if (!ahead) {
+          // Race leader must catch up to the Safety Car, then match its pace
+          const scLeadGapM = Math.max(0, (raceState.safetyCarProgress - d.progress) * trackLengthM)
+          const leaderScCap =
+            !raceState.safetyCarLeaderCaughtUp && scLeadGapM > 22
+              ? 154
+              : scLeadGapM < 14
+                ? Math.max(105, (raceState.safetyCarSpeedKmh || 138) * 0.94)
+                : 144
+          battleCapKmh = Math.min(battleCapKmh, leaderScCap)
+        } else {
+          // Trailing pack must close into the 10-car-length train and stay there
+          const gapAheadM = Math.max(0, (ahead.progress - d.progress) * trackLengthM)
+          const scCap = gapAheadM > 46 ? 185 : gapAheadM > 16 ? 154 : 144
+          battleCapKmh = Math.min(battleCapKmh, scCap)
+        }
+      } else if (raceState.vsc) {
+        // Virtual Safety Car: digital delta slows cars down to ~60% speed
+        battleCapKmh = Math.min(battleCapKmh, Math.round(profile.topSpeedKmh * 0.6))
       } else if (raceState.flagStatus === 'YELLOW') {
         battleCapKmh = Math.min(battleCapKmh, 175)
       }
@@ -1438,6 +1777,7 @@ export function useF1Sim() {
         frontWingDamage: d.frontWingDamage,
         trackWetness: raceState.trackWetness,
         safetyCar: raceState.safetyCar,
+        vsc: raceState.vsc,
         disableCollisions,
         speedCapKmh: battleCapKmh,
         targetLateralM,
@@ -1457,8 +1797,8 @@ export function useF1Sim() {
     // Step all 22 rigid bodies together inside cannon-es CANNON.World
     const cannonResult = stepF1CannonRaceWorld(cannonWorld, cannonInputs, raceDt)
 
-    // Process real rigid-body car-to-car contact impulses from cannon-es (disabled during SC/restart grace window)
-    if (!raceState.safetyCar && raceState.flagStatus === 'GREEN' && raceState.elapsedSec - lastSafetyCarClearedSec >= 6.0) {
+    // Process real rigid-body car-to-car contact impulses from cannon-es (disabled during SC/VSC/restart grace window)
+    if (!raceState.safetyCar && !raceState.vsc && raceState.flagStatus === 'GREEN' && raceState.elapsedSec - lastSafetyCarClearedSec >= 6.0) {
       for (const col of cannonResult.collisions) {
         const dA = driverStates.value.find((x) => x.id === col.driverA)
         const dB = driverStates.value.find((x) => x.id === col.driverB)
@@ -1551,7 +1891,7 @@ export function useF1Sim() {
       const styleWearAdjust = Math.max(0.84, (d.style.tireStress || 1) - Math.max(0, tireMgmt - 0.88) * 0.6)
       const dryWetMultiplier =
         wetNorm < 0.15 && (d.tire === 'intermediate' || d.tire === 'wet') ? 2.4 : 1.0
-      const scWearScale = raceState.safetyCar ? 0.45 : 1.0
+      const scWearScale = raceState.safetyCar ? 0.45 : raceState.vsc ? 0.62 : 1.0
       const tireWearRate =
         baseWearPerLap *
         dryWetMultiplier *
@@ -1577,7 +1917,7 @@ export function useF1Sim() {
         const isSprintRace = sessionType.value === 'SPRINT'
         const wrongDryOnWet = wetNorm > 0.34 && !['intermediate', 'wet'].includes(d.tire)
         const wrongWetOnDry = wetNorm < 0.12 && ['intermediate', 'wet'].includes(d.tire)
-        const scPitWindow = !isSprintRace && raceState.safetyCar && d.tireWear > 44
+        const scPitWindow = !isSprintRace && (raceState.safetyCar || raceState.vsc) && d.tireWear > 44
         const expectedLaps = circuitTire.expectedLaps || 24
         const expectedWearTarget = Math.min(78, Math.max(52, baseWearPerLap * expectedLaps))
         const wearLimit = isSprintRace ? 86 : expectedWearTarget + (d.pitWearOffset || 0)
@@ -1682,6 +2022,16 @@ export function useF1Sim() {
             'RECOVERY',
           )
           addCommentary('RECOVERY', { driverName: d.name, lap: curLapInt + 1 })
+          // Gravel / debris thrown across track can deploy a Virtual Safety Car (VSC)
+          if (
+            !raceState.vsc &&
+            !raceState.safetyCar &&
+            raceState.flagStatus === 'GREEN' &&
+            d.progress < totalLaps - 1.5 &&
+            Math.random() < 0.1
+          ) {
+            triggerVsc(`Heavy gravel & debris after ${d.name} off-track excursion`, 7.5)
+          }
         } else if (roll < 0.72) {
           // Minor contact -> front wing damage (can be changed at pit stop!)
           d.progress = Math.max(0, d.progress - 0.06)
@@ -1797,8 +2147,8 @@ export function useF1Sim() {
       }
     }
 
-    // Enforce strict NO-overtaking rule under Yellow Flag, Safety Car, or Red Flag
-    if (raceState.safetyCar || raceState.flagStatus !== 'GREEN') {
+    // Enforce strict NO-overtaking rule under Yellow Flag, VSC, Safety Car, or Red Flag
+    if (raceState.safetyCar || raceState.vsc || raceState.flagStatus !== 'GREEN') {
       for (let i = 1; i < activeOrder.length; i++) {
         const carAhead = activeOrder[i - 1]
         const carBehind = activeOrder[i]
@@ -1806,6 +2156,48 @@ export function useF1Sim() {
           const maxAllowed = Math.max(0, carAhead.progress - 0.0012)
           if (carBehind.progress > maxAllowed) {
             carBehind.progress = maxAllowed
+          }
+        }
+      }
+    }
+
+    // Enforce Safety Car 10 F1 car-length rule: stay within 10 car lengths (~55m) or lose position
+    if (raceState.safetyCar && raceState.flagStatus !== 'RED') {
+      const scRacing = sortedStandings.value.filter((d) => d.status === 'RACING' || d.status === 'INJURED')
+      for (let i = 1; i < scRacing.length; i++) {
+        const carAhead = scRacing[i - 1]
+        const car = scRacing[i]
+        const gapM = Math.max(0, (carAhead.progress - car.progress) * trackLengthM)
+        car.scGapCarLengths = Math.round((gapM / F1_CAR_LENGTH_M) * 10) / 10
+        if (gapM <= SC_MAX_CAR_LENGTHS * F1_CAR_LENGTH_M) {
+          car.inScTrain = true
+        } else if (
+          car.inScTrain &&
+          gapM > SC_MAX_CAR_LENGTHS * F1_CAR_LENGTH_M &&
+          raceState.elapsedSec - (car.scPenaltyCooldownSec || -10) > 4.0
+        ) {
+          const carBehind = scRacing[i + 1]
+          if (carBehind) {
+            const targetSwapProg = Math.min(
+              Math.max(0, carAhead.progress - 0.0012),
+              car.progress + 0.0015,
+            )
+            if (targetSwapProg > car.progress) {
+              carBehind.progress = targetSwapProg
+              car.scPenaltyCooldownSec = raceState.elapsedSec
+              car.inScTrain = false
+              addLog(
+                'RACE',
+                `${car.name} DROPPED >10 CAR LENGTHS (${car.scGapCarLengths}L) UNDER SC — LOSES POSITION TO ${carBehind.name}`,
+                Math.max(1, raceState.currentLap),
+                'SC PENALTY',
+              )
+              addCommentary('SC_TEN_CAR_PENALTY', {
+                driverName: car.name,
+                passedName: carBehind.name,
+                lap: Math.max(1, raceState.currentLap),
+              })
+            }
           }
         }
       }
@@ -1820,19 +2212,30 @@ export function useF1Sim() {
     if (raceState.safetyCar) {
       const leaderDelta = Math.max(0, leaderProg - leaderPrevProg)
       raceState.safetyCarLapsLeft = Math.max(0, raceState.safetyCarLapsLeft - leaderDelta)
-      if (raceState.safetyCarLapsLeft <= 0 || leaderProg >= totalLaps - 0.5) {
+      if (raceState.safetyCarLapsLeft <= 0 && raceState.trackWetness >= 92 && leaderProg < totalLaps - 0.5) {
+        // Keep SC out while standing water remains unsafe
+        raceState.safetyCarLapsLeft = 0.8
+      } else if (raceState.safetyCarLapsLeft <= 0 || leaderProg >= totalLaps - 0.5) {
+        if (raceState.trackWetness >= 92 && leaderProg >= totalLaps - 0.5) {
+          concludeRaceUnderSafetyCar('Race finished under Safety Car due to standing water')
+          return
+        }
         raceState.safetyCar = false
         raceState.safetyCarLapsLeft = 0
         raceState.safetyCarReason = ''
+        raceState.safetyCarPhase = 'IDLE'
+        raceState.safetyCarSpeedKmh = 0
+        raceState.safetyCarLeaderCaughtUp = false
         lastSafetyCarClearedSec = raceState.elapsedSec
         if (raceState.flagStatus === 'YELLOW') {
           raceState.flagStatus = 'GREEN'
           raceState.flagReason = ''
           raceState.flagTimerSec = 0
         }
+        applySafetyCarRestartLaunch(totalLaps)
         addLog(
           'RACE',
-          'SAFETY CAR IN THIS LAP — GREEN FLAG RACING RESUMES',
+          'SAFETY CAR IN THIS LAP — GREEN FLAG RESTART!',
           Math.max(1, raceState.currentLap),
           'GREEN',
         )
@@ -1864,6 +2267,7 @@ export function useF1Sim() {
         if (
           ['RACING', 'INJURED', 'PIT'].includes(d.status) &&
           !raceState.safetyCar &&
+          !raceState.vsc &&
           raceState.flagStatus === 'GREEN' &&
           rawGap > maxGapForPosition
         ) {
@@ -1875,6 +2279,7 @@ export function useF1Sim() {
       }
       if (
         !raceState.safetyCar &&
+        !raceState.vsc &&
         raceState.flagStatus === 'GREEN' &&
         raceState.currentLap >= 1 &&
         d.position < oldPos &&
@@ -1884,12 +2289,14 @@ export function useF1Sim() {
         if (passed && passed.status === 'RACING' && d.progress >= 0.22 && passed.progress >= 0.22) {
           const pairKey = d.id < passed.id ? `${d.id}|${passed.id}` : `${passed.id}|${d.id}`
           const lastSwapSec = pairPassCooldown.get(pairKey) ?? -99
+          const inRestartSurge = raceState.elapsedSec < (raceState.scRestartUntilSec || -10)
           const isSwitchback =
+            !inRestartSurge &&
             d.justOvertakenBy?.driverId === passed.id &&
             !d.justOvertakenBy.switchedBack &&
             raceState.elapsedSec - d.justOvertakenBy.atElapsedSec >= 2.2 &&
             raceState.elapsedSec - d.justOvertakenBy.atElapsedSec <= 6.5
-          if (raceState.elapsedSec - lastSwapSec < 2.8 && !isSwitchback) {
+          if (!inRestartSurge && raceState.elapsedSec - lastSwapSec < 2.8 && !isSwitchback) {
             // Suppress same-frame side-by-side flicker logging
           } else if (isSwitchback) {
             pairPassCooldown.set(pairKey, raceState.elapsedSec)
@@ -2406,6 +2813,7 @@ export function useF1Sim() {
     constructorStandings,
     seasonDriverStandings,
     trackCarsOverlay,
+    safetyCarOverlay,
     raceState,
     raceLog,
     commentaryFeed,
@@ -2446,6 +2854,9 @@ export function useF1Sim() {
     triggerRedFlag,
     clearFlags,
     triggerSafetyCar,
+    triggerVsc,
+    postponeRace,
+    concludeRaceUnderSafetyCar,
     stepSimulation,
     calculateEffectiveEngine,
     expectedRaceEngineWear,

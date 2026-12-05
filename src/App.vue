@@ -36,6 +36,7 @@ const {
   constructorStandings,
   seasonDriverStandings,
   trackCarsOverlay,
+  safetyCarOverlay,
   raceState,
   raceLog,
   commentaryFeed,
@@ -267,6 +268,7 @@ const scene3d = computed(() =>
   buildProjected3DScene(circuit3dModel.value, active3DCamera.value, visibleMapCars.value, {
     isWet: raceState.trackWetness >= 22,
     atStart: atSameStartPoint.value,
+    safetyCar: safetyCarOverlay.value,
   }),
 )
 
@@ -531,11 +533,20 @@ watch(selectedTrackFolder, () => {
           <span class="mono ctp-muted" style="font-size: 0.78rem;">
             {{ raceState.weatherLabel }}
           </span>
-          <span v-if="raceState.flagStatus === 'RED'" class="safety-car-pill" style="background: #f38ba8; color: #11111b;">
+          <span v-if="raceState.postponed" class="safety-car-pill" style="background: #f38ba8; color: #11111b;">
+            RACE POSTPONED • EXTREME RAIN
+          </span>
+          <span v-else-if="raceState.concludedUnderSC" class="safety-car-pill" style="background: #fab387; color: #11111b;">
+            CONCLUDED UNDER SAFETY CAR
+          </span>
+          <span v-else-if="raceState.flagStatus === 'RED'" class="safety-car-pill" style="background: #f38ba8; color: #11111b;">
             RED FLAG • NO OVERTAKING
           </span>
           <span v-else-if="raceState.safetyCar" class="safety-car-pill">
-            SAFETY CAR • YELLOW FLAG
+            SAFETY CAR ({{ raceState.safetyCarMake === 'MERC' ? 'MERCEDES-AMG' : 'ASTON MARTIN' }}) • {{ raceState.safetyCarLapsLeft.toFixed(1) }}L • NO PASS
+          </span>
+          <span v-else-if="raceState.vsc" class="safety-car-pill" style="background: #fab387; color: #11111b;">
+            VSC • ~60% PACE • NO OVERTAKING
           </span>
           <span v-else-if="raceState.flagStatus === 'YELLOW'" class="safety-car-pill" style="background: #f9e2af; color: #11111b;">
             YELLOW FLAG • NO OVERTAKING
@@ -1401,6 +1412,64 @@ watch(selectedTrackFolder, () => {
                   </g>
                 </g>
                 <g
+                  v-else-if="item.kind === 'safetyCar'"
+                >
+                  <ellipse
+                    :cx="item.shadowSx.toFixed(2)"
+                    :cy="item.shadowSy.toFixed(2)"
+                    :rx="(2.8 * item.scale).toFixed(2)"
+                    :ry="(1.3 * item.scale).toFixed(2)"
+                    fill="#000000"
+                    fill-opacity="0.65"
+                  />
+                  <g
+                    :transform="`translate(${item.sx.toFixed(2)}, ${item.sy.toFixed(2)}) scale(${item.scale.toFixed(3)})`"
+                    filter="url(#carShadow)"
+                  >
+                    <!-- GT Road Car body (wider coupe chassis, NOT an F1 car) -->
+                    <rect
+                      x="-2.9"
+                      y="-1.42"
+                      width="5.8"
+                      height="2.84"
+                      rx="0.72"
+                      :fill="item.safetyCar.color"
+                      stroke="#11111b"
+                      stroke-width="0.34"
+                    />
+                    <!-- Road car cabin / windshield -->
+                    <rect
+                      x="-1.1"
+                      y="-1.05"
+                      width="2.6"
+                      height="2.1"
+                      rx="0.45"
+                      fill="#1e1e2e"
+                      fill-opacity="0.78"
+                    />
+                    <!-- Roof lightbar (amber/green) -->
+                    <rect
+                      x="-0.4"
+                      y="-0.85"
+                      width="0.75"
+                      height="1.7"
+                      rx="0.2"
+                      :fill="item.safetyCar.accent"
+                    />
+                    <text
+                      x="0.1"
+                      y="0.52"
+                      fill="#ffffff"
+                      font-size="1.28"
+                      font-weight="800"
+                      font-family="'Chakra Petch', ui-monospace, monospace"
+                      text-anchor="middle"
+                    >
+                      {{ item.safetyCar.shortLabel }}
+                    </text>
+                  </g>
+                </g>
+                <g
                   v-else-if="item.kind === 'car'"
                   :opacity="item.car.status === 'DNF' || item.car.status === 'DSQ' ? 0.35 : 1"
                   @click.stop="toggleMapZoom(item.car.id)"
@@ -1520,11 +1589,20 @@ watch(selectedTrackFolder, () => {
                   <i class="tiny" style="color: var(--ctp-red);">{{ mapZoomed ? 'zoom_out' : 'videocam' }}</i>
                   <span>{{ mapZoomed ? `${activeCameraMode.label} (${zoomedTargetCar.shortName})` : activeCameraMode.label }}</span>
                 </button>
-                <span v-if="raceState.flagStatus === 'RED'" class="safety-car-pill" style="background: #f38ba8; color: #11111b;">
+                <span v-if="raceState.postponed" class="safety-car-pill" style="background: #f38ba8; color: #11111b;">
+                  POSTPONED (RAIN)
+                </span>
+                <span v-else-if="raceState.concludedUnderSC" class="safety-car-pill" style="background: #fab387; color: #11111b;">
+                  FINISHED UNDER SC
+                </span>
+                <span v-else-if="raceState.flagStatus === 'RED'" class="safety-car-pill" style="background: #f38ba8; color: #11111b;">
                   RED FLAG (NO PASS)
                 </span>
                 <span v-else-if="raceState.safetyCar" class="safety-car-pill">
-                  SC DEPLOYED (NO PASS)
+                  SC: {{ raceState.safetyCarBrand.toUpperCase() }} ({{ raceState.safetyCarPhase === 'PIT_EXIT' ? 'PIT EXIT' : '10-CAR TRAIN' }})
+                </span>
+                <span v-else-if="raceState.vsc" class="safety-car-pill" style="background: #fab387; color: #11111b;">
+                  VSC (~60% PACE • NO PASS)
                 </span>
                 <span v-else-if="raceState.flagStatus === 'YELLOW'" class="safety-car-pill" style="background: #f9e2af; color: #11111b;">
                   YELLOW FLAG (NO PASS)
