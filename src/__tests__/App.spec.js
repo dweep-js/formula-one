@@ -6,8 +6,27 @@ import {
   calculateEffectiveEngine,
   expectedRaceEngineWear,
   clampStat,
+  GP_POINTS_TABLE,
+  SPRINT_POINTS_TABLE,
   useF1Sim,
 } from '../composables/useF1Sim.js'
+import {
+  computeGearAndRpm,
+  createF1CannonWorld,
+  stepF1CannonRaceWorld,
+  stepF1VehiclePhysics,
+  stepTireThermalModel,
+} from '../physics/f1PhysicsEngine.js'
+import {
+  CIRCUIT_TIRE_DEGRADATION,
+  classifyDriverStyle,
+  generateStyleCornerTrace,
+  getCircuitProfile,
+  getCircuitTireProfile,
+} from '../data/circuitPhysics.js'
+import { buildCommentaryLine } from '../data/commentary.js'
+import { getRegionalBackdrop, getTrackElevationAt } from '../data/regionalBackdrops.js'
+import { MAX_CAR_LATERAL_WORLD, sample3DCircuitPoint } from '../data/circuit3d.js'
 
 describe('TOON parser', () => {
   it('parses nested objects, lists, and tabular arrays', () => {
@@ -123,12 +142,14 @@ describe('2027 Calendar & Editable Line-Up / Stats', () => {
 })
 
 describe('App', () => {
-  it('renders mobile-responsive hero start screen, strictly circular tire wheels, and same-point start', async () => {
+  it('renders mobile-responsive hero start screen, square tire selectors with details, and same-point start', async () => {
     const wrapper = mount(App)
     expect(wrapper.text()).not.toContain('F1 2027')
     expect(wrapper.find('.f1-hero-banner').exists()).toBe(true)
     expect(wrapper.find('.f1-team-grid').exists()).toBe(true)
     expect(wrapper.findAll('button.tire-wheel-btn').length).toBeGreaterThanOrEqual(10)
+    expect(wrapper.text()).toContain('Pirelli Compound Specifications')
+    expect(wrapper.text()).toContain('88–108°C')
     expect(wrapper.findAll('input.f1-slider')).toHaveLength(1)
     expect(wrapper.findAll('img.driver-fullbody-md')).toHaveLength(2)
 
@@ -158,24 +179,535 @@ describe('App', () => {
     await speedBtn.trigger('click')
     expect(speedBtn.text()).toContain('2×')
 
-    // Clicking the 3D track map toggles camera zoom
+    // Clicking the 3D track map or bottom-left angle pill cycles camera angles (no extra angle selector buttons)
     expect(wrapper.find('svg.track-overlay-3d').attributes('viewBox')).toBe('0 0 160 90')
-    await wrapper.find('.track-stage').trigger('click')
+    const camCycleBtn = wrapper.find('.track-hud-bar .cam-cycle-btn')
+    expect(camCycleBtn.exists()).toBe(true)
+    expect(camCycleBtn.text()).toContain('3D TV')
+    expect(wrapper.findAll('.track-hud-bar button')).toHaveLength(2) // cam-cycle-btn + Track info button only
+    await camCycleBtn.trigger('click')
     expect(wrapper.find('.track-stage.zoomed').exists()).toBe(true)
+    expect(camCycleBtn.text()).toContain('Heli 2.4×')
+    await camCycleBtn.trigger('click')
+    expect(wrapper.find('.track-stage.cam-chase').exists()).toBe(true)
+    await camCycleBtn.trigger('click')
+    expect(wrapper.find('.track-stage.cam-topdown').exists()).toBe(true)
+    await camCycleBtn.trigger('click')
+    expect(wrapper.find('.track-stage.cam-trackside').exists()).toBe(true)
 
-    // Clicking TLA rectangle opens Team modal starting on (right) & rotates on click
+    // Clicking TLA rectangle opens Team modal starting on (right) & rotates through front -> left -> top
     await wrapper.find('.team-tla-badge').trigger('click')
     expect(wrapper.find('dialog.ctp-dialog').exists()).toBe(true)
     expect(wrapper.text()).toContain('(right)')
     await wrapper.find('dialog .car-livery-stage').trigger('click')
     expect(wrapper.text()).toContain('(front)')
+    await wrapper.find('dialog .car-livery-stage').trigger('click')
+    expect(wrapper.text()).toContain('(left)')
+    await wrapper.find('dialog .car-livery-stage').trigger('click')
+    expect(wrapper.text()).toContain('(top)')
     expect(wrapper.findAll('dialog .stat-row').length).toBeGreaterThanOrEqual(5)
 
-    // Clicking driver name opens READ-ONLY full-body modal with vertical stat rows (zero sliders)
-    await wrapper.find('.timing-item span[style*="cursor: pointer"]').trigger('click')
-    expect(wrapper.find('dialog img.driver-fullbody-lg').exists()).toBe(true)
-    expect(wrapper.findAll('dialog .stat-row').length).toBeGreaterThanOrEqual(9)
-    expect(wrapper.findAll('dialog input.f1-slider')).toHaveLength(0)
+    // Clicking a grid-order row selects that driver and spectates them in every camera angle
+    await wrapper.find('dialog button').trigger('click')
+    expect(wrapper.find('dialog').exists()).toBe(false)
+    const spectateRow = wrapper.find('.timing-item.spectate-row')
+    await spectateRow.trigger('click')
+    expect(spectateRow.classes()).toContain('spectating')
+    expect(wrapper.find('.track-stage').classes()).toContain('cam-chase')
+    expect(wrapper.find('.spectate-telemetry').exists()).toBe(true)
+    await wrapper.find('.track-hud-bar .cam-cycle-btn').trigger('click')
+    expect(wrapper.find('.track-stage.cam-topdown').exists()).toBe(true)
+    expect(wrapper.find('.spectate-telemetry').exists()).toBe(true)
     wrapper.unmount()
+  })
+})
+
+describe('Driver Styles, Telemetry Curves & Safety Car Physics', () => {
+  it('classifies drivers realistically into Aggressive, Defensive / Smooth, and Pace with complete ratings', () => {
+    const sim = useF1Sim()
+    for (const d of sim.driverStates.value) {
+      expect(d.ratings.late_braking).toBeGreaterThanOrEqual(1)
+      expect(d.ratings.corner_entry).toBeGreaterThanOrEqual(1)
+      expect(d.ratings.tire_mgmt).toBeGreaterThanOrEqual(1)
+      expect(['aggressive', 'defensive', 'pace']).toContain(d.style.id)
+    }
+
+    const max = sim.driverStates.value.find((d) => d.id === 'max_verstappen')
+    const perez = sim.driverStates.value.find((d) => d.id === 'sergio_perez')
+    const hamilton = sim.driverStates.value.find((d) => d.id === 'lewis_hamilton')
+    const leclerc = sim.driverStates.value.find((d) => d.id === 'charles_leclerc')
+
+    expect(max.style.id).toBe('aggressive')
+    expect(max.style.tier).toBe('High')
+    expect(perez.style.id).toBe('defensive')
+    expect(hamilton.style.id).toBe('defensive')
+    expect(leclerc.style.id).toBe('pace')
+
+    // Editing stats updates role & telemetry dynamically; override works too
+    const oc = sim.driverStates.value.find((d) => d.id === 'lee_hyun_seo')
+    sim.setDriverStyleOverride(oc.id, 'aggressive')
+    expect(oc.style.id).toBe('aggressive')
+    sim.setDriverStyleOverride(oc.id, 'auto')
+    expect(classifyDriverStyle(oc.ratings).id).toBe(oc.style.id)
+
+    const trace = generateStyleCornerTrace(max.ratings, sim.teamStates[max.teamId].car, getCircuitProfile('Bahrain'))
+    expect(trace.apexKmh).toBeLessThan(trace.entryKmh)
+    expect(trace.entryKmh).toBeLessThan(trace.topKmh)
+  })
+
+  it('integrates smooth longitudinal braking/acceleration without instant speed jumps and enforces Safety Car', () => {
+    const sim = useF1Sim()
+    sim.startRace()
+
+    // First small step from standstill should accelerate smoothly (not jump straight to 325 km/h)
+    sim.stepSimulation(0.05)
+    const max = sim.driverStates.value.find((d) => d.id === 'max_verstappen')
+    expect(max.speedKmh).toBeGreaterThan(0)
+    expect(max.speedKmh).toBeLessThan(120)
+
+    // Step across ~25 seconds of sim time (~130s race time) and verify realistic speed envelope
+    let peakObservedKmh = 0
+    for (let i = 0; i < 500; i++) {
+      sim.stepSimulation(0.05)
+      for (const d of sim.driverStates.value) {
+        if (d.status === 'RACING') {
+          peakObservedKmh = Math.max(peakObservedKmh, d.speedKmh)
+        }
+      }
+    }
+    expect(peakObservedKmh).toBeGreaterThan(200)
+    expect(peakObservedKmh).toBeLessThanOrEqual(375)
+
+    // Trigger Safety Car and verify pace governance & DRS disabled
+    sim.triggerSafetyCar('Test barrier debris', 1.5)
+    expect(sim.raceState.safetyCar).toBe(true)
+    for (let i = 0; i < 40; i++) {
+      sim.stepSimulation(0.05)
+    }
+    const racingLeader = sim.sortedStandings.value.find((d) => d.status === 'RACING')
+    expect(racingLeader.drsActive).toBe(false)
+    expect(racingLeader.speedKmh).toBeLessThanOrEqual(160)
+    expect(sim.raceLog.value.some((l) => l.code === 'SAFETY CAR')).toBe(true)
+    sim.pauseRace()
+  })
+
+  it('enforces Sprint weekend ONLY on 10 Sprint rounds, runs Practice/Quali, commentary, and front wing repairs', () => {
+    const sim = useF1Sim()
+    const sprintRounds = sim.calendar.value.filter((c) => c.sprint)
+    expect(sprintRounds).toHaveLength(10)
+
+    // Round 0 (Bahrain) is a Sprint weekend
+    expect(sim.isSprintWeekend.value).toBe(true)
+    expect(sim.weekendSchedule.value).toEqual(['FP1', 'SQ', 'SPRINT', 'QUALI', 'GP'])
+    const sqReport = sim.runWeekendSession('SQ')
+    expect(sqReport.stage).toBe('SQ')
+    expect(sqReport.classification).toHaveLength(22)
+    expect(sim.commentaryFeed.value[0].speaker.tag).toBe('Crofty')
+
+    // Round 1 (Saudi Arabia) is a Normal GP weekend -> SQ and SPRINT must NOT run
+    sim.selectCalendarRound(1)
+    expect(sim.isSprintWeekend.value).toBe(false)
+    expect(sim.weekendSchedule.value).toEqual(['FP1', 'FP2', 'FP3', 'QUALI', 'GP'])
+    expect(sim.runWeekendSession('SQ')).toBeNull()
+    sim.setSessionType('SPRINT')
+    expect(sim.sessionType.value).toBe('GP')
+
+    const fp2 = sim.runWeekendSession('FP2')
+    expect(fp2.stage).toBe('FP2')
+    const quali = sim.runWeekendSession('QUALI')
+    expect(quali.stage).toBe('QUALI')
+    expect(quali.classification[0].segment).toBe('Q3')
+
+    // Race start triggers Crofty Lights Out commentary & Leader Lap Counter updates
+    sim.startRace()
+    expect(sim.commentaryFeed.value.some((c) => c.text.includes('lights out'))).toBe(true)
+
+    // Front wing damage repairs during pit stop
+    const leclerc = sim.driverStates.value.find((d) => d.id === 'charles_leclerc')
+    leclerc.frontWingDamage = true
+    leclerc.damagedLapsRemaining = 2.5
+    sim.setDriverTire(leclerc.id, 'hard', true)
+    expect(leclerc.status).toBe('PIT')
+    for (let i = 0; i < 45; i++) {
+      sim.stepSimulation(0.05)
+    }
+    expect(leclerc.frontWingDamage).toBe(false)
+    expect(sim.raceState.currentLap).toBeGreaterThanOrEqual(1)
+    sim.pauseRace()
+
+    // Special Leclerc Monaco commentary check
+    const monacoCall = buildCommentaryLine('CHECKERED_FLAG', {
+      driverName: 'Charles Leclerc',
+      trackName: 'Circuit de Monaco',
+      teamName: 'Scuderia Ferrari',
+    })
+    expect(monacoCall.text).toContain('CHARLES LECLERC WINS THE MONACO GRAND PRIX')
+  })
+
+  it('renders Live Commentary, Leader Lap Counter, Weekend Schedule Bar, and Rules Modal', async () => {
+    const wrapper = mount(App)
+    expect(wrapper.find('.weekend-bar').exists()).toBe(true)
+    expect(wrapper.find('.lap-counter-pill').exists()).toBe(true)
+
+    // Open Rules modal
+    const rulesBtn = wrapper.find('button[title="F1 Rules & Weekend Guide"]')
+    await rulesBtn.trigger('click')
+    expect(wrapper.text()).toContain('F1 Explained')
+    expect(wrapper.text()).toContain('DNF vs DSQ')
+    await wrapper.find('dialog button').trigger('click')
+
+    // Start race -> verify Live Commentary, Leader Lap Counter, & Pit Wall Telemetry render
+    const startBtn = wrapper.findAll('button').find((b) => b.text().includes('Start Race'))
+    await startBtn.trigger('click')
+    expect(wrapper.text()).toContain('Live Commentary (Crofty & Guests)')
+    expect(wrapper.text()).toContain('lights out')
+    expect(wrapper.text()).toContain('LEADER LAP')
+    expect(wrapper.find('.f1-pitwall-grid').exists()).toBe(true)
+    expect(wrapper.text()).toContain('OVERTAKE')
+    const pauseBtn = wrapper.findAll('button').find((b) => b.text().includes('Pause'))
+    await pauseBtn.trigger('click')
+    wrapper.unmount()
+  })
+
+  it('models F1 rigid-body physics (ERS, fuel inertia, tire thermals, DRS drag, gears) and exact GP/Sprint points', () => {
+    expect(GP_POINTS_TABLE).toEqual([25, 18, 15, 12, 10, 8, 6, 4, 2, 1])
+    expect(SPRINT_POINTS_TABLE).toEqual([8, 7, 6, 5, 4, 3, 2, 1])
+
+    expect(computeGearAndRpm(0).gear).toBe(1)
+    expect(computeGearAndRpm(330).gear).toBe(8)
+
+    // Light fuel car accelerates faster than heavy 104 kg fuel load car
+    const lightCar = stepF1VehiclePhysics({
+      currentSpeedKmh: 120,
+      targetCornerKmh: 330,
+      fuelKg: 5,
+      dtRaceSec: 0.5,
+    })
+    const heavyCar = stepF1VehiclePhysics({
+      currentSpeedKmh: 120,
+      targetCornerKmh: 330,
+      fuelKg: 104,
+      dtRaceSec: 0.5,
+    })
+    expect(lightCar.speedKmh).toBeGreaterThan(heavyCar.speedKmh)
+    expect(lightCar.massKg).toBeLessThan(heavyCar.massKg)
+
+    // ERS harvests under braking and deploys in overtake mode on straight
+    const regen = stepF1VehiclePhysics({
+      currentSpeedKmh: 310,
+      targetCornerKmh: 70,
+      cornerPhase: 'BRAKING',
+      ersBattery: 50,
+      ersMode: 'harvest',
+      dtRaceSec: 0.5,
+    })
+    expect(regen.ersBattery).toBeGreaterThan(50)
+    expect(regen.longG).toBeLessThan(0)
+
+    const deploy = stepF1VehiclePhysics({
+      currentSpeedKmh: 220,
+      targetCornerKmh: 335,
+      cornerPhase: 'STRAIGHT',
+      ersBattery: 80,
+      ersMode: 'overtake',
+      drsActive: true,
+      dtRaceSec: 0.5,
+    })
+    expect(deploy.ersBattery).toBeLessThan(80)
+    expect(deploy.ersPowerW).toBeGreaterThan(0)
+
+    // Tire thermal window: optimal Soft (~98C) has higher thermal grip than cold Soft (~55C)
+    const warmSoft = stepTireThermalModel({ tireId: 'soft', currentTempC: 98, dtRaceSec: 0.1 })
+    const coldSoft = stepTireThermalModel({ tireId: 'soft', currentTempC: 55, dtRaceSec: 0.1 })
+    expect(warmSoft.thermalGripMult).toBeGreaterThan(coldSoft.thermalGripMult)
+
+    // Verify exact Sprint & GP points distribution for P1..P22
+    const sim = useF1Sim()
+    sim.setSessionType('SPRINT')
+    sim.startRace()
+    const totalSprintLaps = sim.activeLaps.value
+    sim.sortedStandings.value.forEach((d, idx) => {
+      d.progress = totalSprintLaps + (22 - idx) * 0.001
+      d.status = 'FINISHED'
+    })
+    sim.stepSimulation(0.05)
+    const sprintResults = sim.sortedStandings.value
+    expect(sprintResults[0].seasonPoints).toBe(8)
+    expect(sprintResults[7].seasonPoints).toBe(1)
+    expect(sprintResults[8].seasonPoints).toBe(0)
+    expect(sprintResults[21].seasonPoints).toBe(0)
+
+    // Reset points & verify GP scoring (25..1 for P1..P10, 0 for P11..P22)
+    sim.driverStates.value.forEach((d) => {
+      d.seasonPoints = 0
+    })
+    sim.setSessionType('GP')
+    sim.startRace()
+    const totalGpLaps = sim.activeLaps.value
+    sim.sortedStandings.value.forEach((d, idx) => {
+      d.progress = totalGpLaps + (22 - idx) * 0.001
+      d.status = 'FINISHED'
+    })
+    sim.stepSimulation(0.05)
+    const gpResults = sim.sortedStandings.value
+    expect(gpResults[0].seasonPoints).toBe(25)
+    expect(gpResults[1].seasonPoints).toBe(18)
+    expect(gpResults[2].seasonPoints).toBe(15)
+    expect(gpResults[9].seasonPoints).toBe(1)
+    expect(gpResults[10].seasonPoints).toBe(0)
+    expect(gpResults[21].seasonPoints).toBe(0)
+  })
+
+  it('keeps Max Verstappen competitive for P1/podiums without stat changes and auto-pits player team', () => {
+    const sim = useF1Sim()
+    expect(sim.autoPitStrategy.value).toBe(true)
+
+    // Verify Max's original stats in .toon were NOT altered
+    const max = sim.driverStates.value.find((d) => d.id === 'max_verstappen')
+    expect(max.ratings.overall).toBe(95)
+    expect(max.ratings.pace).toBe(97)
+
+    // Simulate 8 Sprint races across diverse circuits (Bahrain, Australia, Canada, Monaco, Great Britain, Italy, Brazil, Abu Dhabi)
+    // Verify realistic IRL parity: multiple contenders win (>=3 winners) and Max does not sweep every race
+    let maxPodiums = 0
+    let maxWins = 0
+    const winners = new Set()
+    const sprintRounds = [0, 2, 6, 7, 9, 13, 20, 23]
+    for (const rIdx of sprintRounds) {
+      sim.selectCalendarRound(rIdx)
+      sim.setSessionType('SPRINT')
+      sim.startRace()
+      sim.pauseRace()
+      sim.raceState.paused = false
+      let steps = 0
+      while (!sim.raceState.finished && steps < 3000) {
+        sim.stepSimulation(0.35)
+        steps++
+      }
+      const p1 = sim.sortedStandings.value[0]
+      winners.add(p1.id)
+      if (p1.id === 'max_verstappen') maxWins++
+      const maxRes = sim.sortedStandings.value.find((d) => d.id === 'max_verstappen')
+      if (maxRes.status === 'FINISHED' && maxRes.position <= 3) maxPodiums++
+    }
+    expect(maxPodiums).toBeGreaterThanOrEqual(2)
+    expect(maxWins).toBeLessThanOrEqual(5)
+    expect(winners.size).toBeGreaterThanOrEqual(3)
+
+    // Verify Auto Pit Strategy executes pit stop for player car when tire wear exceeds limit
+    sim.selectCalendarRound(1)
+    sim.startRace()
+    sim.pauseRace()
+    max.progress = 3.0
+    max.tire = 'soft'
+    max.tireWear = 72
+    sim.stepSimulation(0.05)
+    expect(max.status).toBe('PIT')
+    expect(sim.physicsEngine).toBe('cannon-es')
+
+    // Verify cannon-es rigid-body world simulates forces and real car-to-car contact impulses
+    const worldState = createF1CannonWorld(5412, [
+      { id: 'car_a', fuelKg: 50 },
+      { id: 'car_b', fuelKg: 50 },
+    ])
+    expect(worldState.engine).toBe('cannon-es')
+    const bodyA = worldState.bodies.get('car_a')
+    const bodyB = worldState.bodies.get('car_b')
+    bodyA.position.set(1000, 0, 0.45)
+    bodyA.velocity.set(85, 0, 0)
+    bodyA.lastSimProgress = 1000 / 5412
+    bodyB.position.set(1006.5, 0, 0.45)
+    bodyB.velocity.set(55, 0, 0)
+    bodyB.lastSimProgress = 1006.5 / 5412
+    const stepRes = stepF1CannonRaceWorld(
+      worldState,
+      [
+        { id: 'car_a', active: true, status: 'RACING', progress: 1000 / 5412, targetCornerKmh: 310 },
+        { id: 'car_b', active: true, status: 'RACING', progress: 1006.5 / 5412, targetCornerKmh: 200 },
+      ],
+      0.25,
+    )
+    expect(stepRes.collisions.length).toBeGreaterThanOrEqual(1)
+    expect(stepRes.collisions[0].impactMs).toBeGreaterThan(1)
+  }, 15000)
+
+  it('configures per-circuit tire degradation, black 3D grid backdrop, true 3D tracks, and keeps cars strictly on track', async () => {
+    const sim = useF1Sim()
+    expect(sim.tracks.length).toBe(28)
+
+    // Verify exact 24 calendar circuit tire degradation & expected lap life specs
+    expect(Object.keys(CIRCUIT_TIRE_DEGRADATION).length).toBeGreaterThanOrEqual(24)
+    expect(getCircuitTireProfile('Bahrain', 'soft')).toEqual({ wearPerLap: 3.3, expectedLaps: 18 })
+    expect(getCircuitTireProfile('Bahrain', 'medium')).toEqual({ wearPerLap: 2.4, expectedLaps: 25 })
+    expect(getCircuitTireProfile('Bahrain', 'hard')).toEqual({ wearPerLap: 1.8, expectedLaps: 33 })
+    expect(getCircuitTireProfile('Saudi_Arabia', 'soft')).toEqual({ wearPerLap: 3.6, expectedLaps: 15 })
+    expect(getCircuitTireProfile('Australia', 'soft')).toEqual({ wearPerLap: 5.0, expectedLaps: 12 })
+    expect(getCircuitTireProfile('Canada', 'hard')).toEqual({ wearPerLap: 1.5, expectedLaps: 40 })
+    expect(getCircuitTireProfile('Belgium', 'hard')).toEqual({ wearPerLap: 3.7, expectedLaps: 29 })
+    expect(getCircuitTireProfile('Hungary', 'soft')).toEqual({ wearPerLap: 5.0, expectedLaps: 12 })
+    expect(getCircuitTireProfile('Madring', 'hard')).toEqual({ wearPerLap: 2.0, expectedLaps: 28 })
+    expect(getCircuitTireProfile('Istanbul', 'soft')).toEqual({ wearPerLap: 3.0, expectedLaps: 17 })
+    expect(getCircuitTireProfile('USA', 'medium')).toEqual({ wearPerLap: 3.0, expectedLaps: 23 })
+    expect(getCircuitTireProfile('Abu_Dhabi', 'soft')).toEqual({ wearPerLap: 3.5, expectedLaps: 13 })
+
+    // Verify all 28 tracks have valid elevation profiles & black grid backdrop (no image bg)
+    for (const track of sim.tracks) {
+      const bg = getRegionalBackdrop(track.folder)
+      expect(bg.stageCss).toBe('#06070c')
+      expect(bg.stageCss).not.toContain('url(')
+      const elev = getTrackElevationAt(track.folder, 0.35)
+      expect(elev.normZ).toBeGreaterThanOrEqual(0)
+      expect(elev.normZ).toBeLessThanOrEqual(1)
+    }
+
+    // Verify all 22 cars remain strictly on the 3D track path during racing & incidents
+    sim.startRace()
+    for (let i = 0; i < 120; i++) {
+      sim.stepSimulation(0.2)
+    }
+    const model3d = sim.circuit3dModel.value
+    expect(model3d.samples.length).toBeGreaterThan(100)
+    for (const car of sim.trackCarsOverlay.value) {
+      expect(Math.abs(car.lateralWorld)).toBeLessThanOrEqual(MAX_CAR_LATERAL_WORLD)
+      const centerPt = sample3DCircuitPoint(model3d, car.progress, 0)
+      const distFromCenterline = Math.hypot(car.wx - centerPt.wx, car.wy - centerPt.wy)
+      expect(distFromCenterline).toBeLessThanOrEqual(MAX_CAR_LATERAL_WORLD + 0.05)
+      expect(Math.abs(car.wz - centerPt.wz)).toBeLessThan(0.01)
+    }
+    sim.pauseRace()
+
+    // Verify black 3D grid & true 3D polygon track rendering in DOM
+    const wrapper = mount(App)
+    expect(wrapper.text()).toContain('3.3%/L (~18L)')
+    const raceBtn = wrapper.findAll('button').find((b) => b.text().includes('Race'))
+    await raceBtn.trigger('click')
+
+    const stage = wrapper.find('.track-stage')
+    expect(stage.exists()).toBe(true)
+    expect(stage.attributes('style') || '').not.toContain('gargantua')
+    expect(wrapper.find('.black-grid-3d').exists()).toBe(true)
+    expect(wrapper.findAll('.track-overlay-3d polygon').length).toBeGreaterThan(100)
+    expect(wrapper.findAll('.track-overlay-3d image')).toHaveLength(0)
+    expect(wrapper.find('.commentary-audio-btn').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('enforces DRS rules and no overtaking under yellow/red flags', () => {
+    // 1. DRS is available to ALL drivers in Practice and Qualifying
+    const sim = useF1Sim()
+    const fp1 = sim.runWeekendSession('FP1')
+    expect(fp1.drsAllDrivers).toBe(true)
+    expect(fp1.classification.every((c) => c.drsOpen)).toBe(true)
+    const quali = sim.runWeekendSession('QUALI')
+    expect(quali.drsAllDrivers).toBe(true)
+    expect(quali.classification.every((c) => c.drsOpen)).toBe(true)
+
+    // 3. Race leader (P1) NEVER has DRS active; P2 within 1.0s in DRS zone CAN have DRS
+    sim.startRace()
+    sim.raceState.trackWetness = 0
+    const p1 = sim.sortedStandings.value[0]
+    const p2 = sim.sortedStandings.value[1]
+    p1.progress = 2.05
+    p1.speedKmh = 310
+    p2.progress = 2.045 // ~0.4s behind P1 in DRS zone
+    p2.speedKmh = 310
+    sim.stepSimulation(0.05)
+    expect(p1.drsActive).toBe(false)
+    expect(p2.drsActive).toBe(true)
+
+    // 4. NO overtaking under Yellow Flag or Red Flag
+    const lockedOrderBefore = sim.sortedStandings.value.slice(0, 5).map((d) => d.id)
+    sim.triggerYellowFlag('Sector 2 debris', 4.0)
+    expect(sim.raceState.flagStatus).toBe('YELLOW')
+    p2.speedKmh = 340
+    p1.speedKmh = 120
+    for (let i = 0; i < 20; i++) {
+      sim.stepSimulation(0.05)
+    }
+    expect(p1.drsActive).toBe(false)
+    expect(p2.drsActive).toBe(false)
+    expect(sim.sortedStandings.value.slice(0, 5).map((d) => d.id)).toEqual(lockedOrderBefore)
+
+    sim.triggerRedFlag('Heavy barrier impact', 4.0)
+    expect(sim.raceState.flagStatus).toBe('RED')
+    for (let i = 0; i < 10; i++) {
+      sim.stepSimulation(0.05)
+    }
+    expect(sim.sortedStandings.value.slice(0, 5).map((d) => d.id)).toEqual(lockedOrderBefore)
+    sim.clearFlags()
+    expect(sim.raceState.flagStatus).toBe('GREEN')
+    sim.pauseRace()
+  })
+
+  it('degrades pace over laps, resets pace after pit stop, keeps P1-P5 gaps realistic, and generates overtakes', () => {
+    const sim = useF1Sim()
+    sim.selectCalendarRound(0)
+    sim.setSessionType('GP')
+    sim.startRace()
+    sim.raceState.trackWetness = 0
+
+    // Compare straight-line speed at 0% vs 65% tire wear, then after pit reset
+    const car = sim.driverStates.value[0]
+    car.progress = 3.05
+    car.tire = 'soft'
+    car.tireWear = 0
+    car.speedKmh = 290
+    sim.stepSimulation(0.25)
+    const freshKmh = car.speedKmh
+
+    car.progress = 3.05
+    car.tireWear = 68
+    car.speedKmh = 290
+    sim.stepSimulation(0.25)
+    const wornKmh = car.speedKmh
+    expect(wornKmh).toBeLessThan(freshKmh)
+
+    // Pit stop resets tireWear to 0 and restores fresh pace
+    sim.setDriverTire(car.id, 'soft', true)
+    for (let i = 0; i < 12; i++) sim.stepSimulation(0.2)
+    expect(car.status).toBe('RACING')
+    expect(car.tireWear).toBeLessThan(5)
+
+    // Simulate clean 120s GP start and verify realistic P1-P5 gaps (< 42s) and frequent overtakes (>= 15)
+    sim.pauseRace()
+    sim.setupGrid()
+    sim.startRace()
+    sim.raceState.trackWetness = 0
+    for (let i = 0; i < 600; i++) {
+      sim.stepSimulation(0.2)
+    }
+    const p5 = sim.sortedStandings.value[4]
+    expect(p5.gapSec).toBeLessThanOrEqual(42)
+    const passLogs = sim.raceLog.value.filter((l) => l.code === 'PASS' || l.code === 'DRS' || l.code === 'SWITCHBACK')
+    expect(passLogs.length).toBeGreaterThanOrEqual(15)
+    sim.pauseRace()
+  })
+
+  it('restores automatic ERS switching after manual override via auto button or re-click', () => {
+    const sim = useF1Sim()
+    sim.startRace()
+    const pd = sim.playerDrivers.value[0]
+    expect(pd.manualErsOverride).toBe(false)
+
+    // Player switches from overtake -> balanced manually
+    sim.setDriverErsMode(pd.id, 'balanced')
+    expect(pd.manualErsOverride).toBe(true)
+    expect(pd.ersMode).toBe('balanced')
+
+    // Re-enabling via 'auto' restores automatic ERS control
+    sim.setDriverErsMode(pd.id, 'auto')
+    expect(pd.manualErsOverride).toBe(false)
+
+    // With low battery, automatic control switches back to 'harvest' on step
+    pd.ersBattery = 12
+    sim.stepSimulation(0.05)
+    expect(pd.ersMode).toBe('harvest')
+
+    // Re-clicking an already-active manual mode also unlocks back to auto
+    sim.setDriverErsMode(pd.id, 'balanced')
+    expect(pd.manualErsOverride).toBe(true)
+    sim.setDriverErsMode(pd.id, 'balanced')
+    expect(pd.manualErsOverride).toBe(false)
+    sim.pauseRace()
   })
 })

@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "beercss": "^5.0.3",
+    "cannon-es": "^0.20.0",
     "svg-path-properties": "^2.2.0",
     "vue": "rc"
   },

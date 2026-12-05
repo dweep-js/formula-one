@@ -4,20 +4,36 @@ import {
   TEAM_TEXT_COLORS,
   TIRES,
   curvatureSpeedFactor,
-  interpolateCircuitPoint,
   loadTeamsAndDrivers,
   loadTracks,
   buildCircuitGeometry,
 } from '../data/f1Data.js'
 import {
+  buildCircuit3DModel,
+  MAX_CAR_LATERAL_WORLD,
+  sample3DCircuitPoint,
+} from '../data/circuit3d.js'
+import {
+  classifyDriverStyle,
   computeDynamicPaceDegradation,
+  computeStyleTargetSpeedKmh,
   buildCircuitArcSampler,
+  generateStyleCornerTrace,
   sampleArcCircuitPoint,
   getCircuitProfile,
+  getCircuitTireProfile,
 } from '../data/circuitPhysics.js'
+import { buildCommentaryLine, F1_RULES_EXPLAINED } from '../data/commentary.js'
+import {
+  computeCircuitAeroTrim,
+  createF1CannonWorld,
+  ERS_MODES,
+  F1_DRY_MASS_KG,
+  stepF1CannonRaceWorld,
+} from '../physics/f1PhysicsEngine.js'
 
-const GP_POINTS_TABLE = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1]
-const SPRINT_POINTS_TABLE = [8, 7, 6, 5, 4, 3, 2, 1]
+export const GP_POINTS_TABLE = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1]
+export const SPRINT_POINTS_TABLE = [8, 7, 6, 5, 4, 3, 2, 1]
 export const MAX_STAT = 100
 export const MIN_STAT = 1
 
@@ -113,6 +129,7 @@ export function useF1Sim() {
   const sessionType = ref(calendar.value[0]?.sprint ? 'SPRINT' : 'GP') // SPRINT | GP
   const selectedTrackFolder = ref(calendar.value[0]?.trackFolder || tracks[0]?.folder || 'Bahrain')
   const playerTeamId = ref('oracle_red_bull_racing')
+  const autoPitStrategy = ref(true)
   const liveryAngle = ref('right') // front | left | right
   const simSpeed = ref(1) // 0.5 | 1 | 2 | 4
 
@@ -133,6 +150,8 @@ export function useF1Sim() {
   const driverStates = ref(
     rawDrivers.map((d, idx) => ({
       ...d,
+      styleOverride: 'auto',
+      style: classifyDriverStyle(d.ratings, 'auto'),
       seasonPoints: 0,
       wins: 0,
       podiums: 0,
@@ -141,10 +160,11 @@ export function useF1Sim() {
       // Live race fields
       gridPos: idx + 1,
       position: idx + 1,
-      normalTire: ['soft', 'medium', 'hard'][idx % 3],
+      normalTire: 'medium',
       wetTire: 'intermediate',
       tire: 'medium',
       tireWear: 0,
+      stintLaps: 0,
       progress: 0, // laps completed (float)
       speedKmh: 0,
       gapSec: 0,
@@ -158,6 +178,35 @@ export function useF1Sim() {
       lateralOffset: 0,
       targetLateral: 0,
       yawWiggle: 0,
+      frontWingDamage: false,
+      damagedLapsRemaining: 0,
+      trackLimitWarnings: 0,
+      penaltySec: 0,
+      ersBattery: 100,
+      ersMode: 'balanced',
+      manualErsOverride: false,
+      tireTempC: 86,
+      fuelKg: 104,
+      telemetry: {
+        speedKmh: 0,
+        gear: 1,
+        rpm: 4800,
+        throttlePct: 0,
+        brakePct: 0,
+        ersPct: 100,
+        ersMode: 'balanced',
+        tireTempC: 86,
+        fuelKg: 104,
+        latG: 0,
+        longG: 0,
+        downforceN: 0,
+        massKg: F1_DRY_MASS_KG + 104,
+        entryKmh: 0,
+        apexKmh: 0,
+        exitKmh: 0,
+        peakSpeedKmh: 0,
+        cornerPhase: 'STRAIGHT',
+      },
     })),
   )
 
@@ -170,22 +219,66 @@ export function useF1Sim() {
     trackWetness: 0, // 0..100
     rainTarget: 0,
     weatherLabel: 'Dry',
+    trackRubberGrip: 0.985,
     safetyCar: false,
+    safetyCarLapsLeft: 0,
+    safetyCarReason: '',
+    flagStatus: 'GREEN', // GREEN | YELLOW | RED
+    flagReason: '',
+    flagTimerSec: 0,
+  })
+
+  const weekendState = reactive({
+    stage: calendar.value[0]?.sprint ? 'SPRINT' : 'GP',
+    completed: {},
+    sprintGrid: null,
+    qualiGrid: null,
+    lastSessionReport: null,
   })
 
   const raceLog = ref([])
+  const commentaryFeed = ref([])
   let logSeq = 1
+  let commentarySeq = 1
+  let lastOvertakeCommentarySec = -10
+  let lastRecoveryCommentarySec = -10
+  let lastDefenseCommentarySec = -10
+  let lastSafetyCarTriggeredSec = -120
+  let lastSafetyCarClearedSec = -120
+  const pairPassCooldown = new Map()
   let timerId = null
 
   const currentTrack = computed(
     () => tracks.find((t) => t.folder === selectedTrackFolder.value) || tracks[0],
   )
 
+  const activeCircuitTires = computed(() => {
+    const folder = currentTrack.value?.folder
+    const map = {}
+    for (const [id, base] of Object.entries(TIRES)) {
+      const prof = getCircuitTireProfile(folder, id)
+      map[id] = {
+        ...base,
+        wearPerLap: prof.wearPerLap ?? base.wearPerLap,
+        expectedLaps: prof.expectedLaps ?? 25,
+      }
+    }
+    return map
+  })
+
   const currentCalendarEntry = computed(() => {
     const byIdx = calendar.value[activeRoundIndex.value]
     if (byIdx && byIdx.trackFolder === selectedTrackFolder.value) return byIdx
     return calendar.value.find((c) => c.trackFolder === selectedTrackFolder.value) || null
   })
+
+  const isSprintWeekend = computed(() => Boolean(currentCalendarEntry.value?.sprint))
+
+  const weekendSchedule = computed(() =>
+    isSprintWeekend.value
+      ? ['FP1', 'SQ', 'SPRINT', 'QUALI', 'GP']
+      : ['FP1', 'FP2', 'FP3', 'QUALI', 'GP'],
+  )
 
   const activeLaps = computed(() => {
     const base = currentCalendarEntry.value?.laps ?? currentTrack.value?.laps ?? 55
@@ -200,16 +293,35 @@ export function useF1Sim() {
       .sort((a, b) => (a.seat ?? 99) - (b.seat ?? 99)),
   )
 
-  const sortedStandings = computed(() =>
-    [...driverStates.value].sort((a, b) => {
+  const TIME_SCALE = 5.2
+
+  const sortedStandings = computed(() => {
+    const profile = getCircuitProfile(currentTrack.value?.folder)
+    const realLapSec = (profile.lengthKm / Math.max(120, profile.avgSpeedKmh)) * 3600
+    return [...driverStates.value].sort((a, b) => {
       const inactive = (s) => s === 'DNF' || s === 'DSQ'
       if (inactive(a.status) !== inactive(b.status)) {
         return inactive(a.status) ? 1 : -1
       }
-      if (b.progress !== a.progress) return b.progress - a.progress
+      const aFin = a.status === 'FINISHED'
+      const bFin = b.status === 'FINISHED'
+      if (aFin && bFin) {
+        const tA = (a.finishedLapTime || 0) * TIME_SCALE + (a.penaltySec || 0)
+        const tB = (b.finishedLapTime || 0) * TIME_SCALE + (b.penaltySec || 0)
+        if (tA !== tB) return tA - tB
+        return a.gridPos - b.gridPos
+      }
+      if (aFin !== bFin) {
+        return aFin ? -1 : 1
+      }
+      const adjA = a.progress - (a.penaltySec || 0) / realLapSec
+      const adjB = b.progress - (b.penaltySec || 0) / realLapSec
+      if (adjB !== adjA) return adjB - adjA
       return a.gridPos - b.gridPos
-    }),
-  )
+    })
+  })
+
+  const raceLeader = computed(() => sortedStandings.value[0] || null)
 
   const constructorStandings = computed(() =>
     Object.values(teamStates).sort((a, b) => b.points - a.points || b.car.avg - a.car.avg),
@@ -222,30 +334,41 @@ export function useF1Sim() {
   )
 
   const circuitSampler = ref(null)
+  const circuit3dModel = computed(() => buildCircuit3DModel(currentTrack.value))
+  let cannonWorld = null
 
   const trackCarsOverlay = computed(() => {
-    const sampler = circuitSampler.value
+    const model3d = circuit3dModel.value
     // Render P22 -> P1 so leader P1 is always layered cleanly on top
     return [...driverStates.value]
       .sort((a, b) => b.position - a.position)
       .map((d) => {
-        let pt
-        if (sampler) {
-          pt = sampleArcCircuitPoint(sampler, d.progress, d.lateralOffset || 0)
-        } else {
-          const route = currentTrack.value?.route || []
-          pt = interpolateCircuitPoint(route, d.progress, d.lateralOffset || 0)
-        }
+        const clampedLat = Math.max(
+          -MAX_CAR_LATERAL_WORLD,
+          Math.min(MAX_CAR_LATERAL_WORLD, Number.isFinite(d.lateralOffset) ? d.lateralOffset : 0),
+        )
+        const pt = sample3DCircuitPoint(model3d, d.progress, clampedLat)
         return {
           id: d.id,
           teamId: d.teamId,
+          teamName: d.team || '',
+          topImage: teamStates[d.teamId]?.liveries?.top || '',
+          frontImage: teamStates[d.teamId]?.liveries?.front || '',
           seat: d.seat || 1,
           number: d.number,
           name: d.name,
           shortName: d.name.split(' ').pop().slice(0, 3).toUpperCase(),
-          x: pt.x,
-          y: pt.y,
-          angle: pt.angle + (d.yawWiggle || 0),
+          x: pt.wx,
+          y: pt.wy,
+          wx: pt.wx,
+          wy: pt.wy,
+          wz: pt.wz,
+          tx: pt.tx,
+          ty: pt.ty,
+          lateralWorld: clampedLat,
+          progress: d.progress,
+          elevM: pt.elevM,
+          angle: pt.angleDeg + (d.yawWiggle || 0),
           color: d.teamColor,
           textColor: TEAM_TEXT_COLORS[d.teamId] || '#ffffff',
           accent: TEAM_ACCENTS[d.teamId] || '#11111b',
@@ -254,6 +377,14 @@ export function useF1Sim() {
           status: d.status,
           drsActive: d.drsActive,
           injured: d.injured,
+          speedKmh: d.telemetry?.speedKmh ?? Math.round(d.speedKmh || 0),
+          gear: d.telemetry?.gear ?? 1,
+          rpm: d.telemetry?.rpm ?? 4800,
+          throttlePct: d.telemetry?.throttlePct ?? 0,
+          brakePct: d.telemetry?.brakePct ?? 0,
+          ersPct: d.telemetry?.ersPct ?? 100,
+          ersMode: d.telemetry?.ersMode ?? d.ersMode ?? 'balanced',
+          tireTempC: d.telemetry?.tireTempC ?? Math.round(d.tireTempC || 86),
         }
       })
   })
@@ -265,12 +396,50 @@ export function useF1Sim() {
       id: logSeq++,
       lap,
       time: `${mins}:${secs}`,
-      category, // RACE | RAIN | PIT | DRS | ENGINE | INJURY | DSQ | FINISH
+      category, // RACE | RAIN | PIT | DRS | ENGINE | INJURY | DNF | DSQ | FINISH
       code,
       message,
     })
     if (raceLog.value.length > 350) {
       raceLog.value.pop()
+    }
+  }
+
+  function addCommentary(eventType, ctx = {}) {
+    if (eventType === 'OVERTAKE') {
+      const important = ctx.position <= 5 || ctx.position === 1
+      if (!important && raceState.elapsedSec - lastOvertakeCommentarySec < 1.2) return
+      if (raceState.elapsedSec - lastOvertakeCommentarySec < 0.5) return
+      lastOvertakeCommentarySec = raceState.elapsedSec
+    } else if (eventType === 'RECOVERY') {
+      if (raceState.elapsedSec - lastRecoveryCommentarySec < 5.0) return
+      lastRecoveryCommentarySec = raceState.elapsedSec
+    } else if (eventType === 'DEFENSE_HOLD') {
+      if (raceState.elapsedSec - lastDefenseCommentarySec < 7.0) return
+      lastDefenseCommentarySec = raceState.elapsedSec
+    }
+
+    const line = buildCommentaryLine(eventType, {
+      trackName: currentTrack.value?.name || 'the circuit',
+      totalLaps: activeLaps.value,
+      sessionLabel: sessionType.value === 'SPRINT' ? 'SPRINT' : 'GRAND PRIX',
+      lap: Math.max(1, raceState.currentLap),
+      ...ctx,
+    })
+    if (!line) return
+
+    const mins = String(Math.floor(raceState.elapsedSec / 60)).padStart(2, '0')
+    const secs = String(Math.floor(raceState.elapsedSec % 60)).padStart(2, '0')
+    commentaryFeed.value.unshift({
+      id: commentarySeq++,
+      lap: Math.max(ctx.lap ?? raceState.currentLap, 0),
+      time: `${mins}:${secs}`,
+      speaker: line.speaker,
+      tone: line.tone,
+      text: line.text,
+    })
+    if (commentaryFeed.value.length > 120) {
+      commentaryFeed.value.pop()
     }
   }
 
@@ -299,14 +468,120 @@ export function useF1Sim() {
     return pref
   }
 
-  function setupGrid() {
+  function formatLapTime(totalSec) {
+    const mins = Math.floor(totalSec / 60)
+    const secs = totalSec % 60
+    return `${mins}:${secs.toFixed(3).padStart(6, '0')}`
+  }
+
+  function computeQualiRankedDrivers() {
+    const ranked = [...driverStates.value].map((d) => {
+      const team = teamStates[d.teamId]
+      const effEng = calculateEffectiveEngine(team.car.engine, team.durability, team.engineHealth)
+      const qScore =
+        (d.ratings.qualifying_pace || 85) * 0.5 +
+        (d.ratings.pace || 85) * 0.15 +
+        effEng * 0.14 +
+        (team.car.aero || 80) * 0.12 +
+        (team.car.chassis || 80) * 0.09 +
+        (Math.random() - 0.5) * 3.0
+      return { d, qScore }
+    })
+    ranked.sort((a, b) => b.qScore - a.qScore)
+    return ranked
+  }
+
+  function runWeekendSession(stage) {
+    if (raceState.running) return null
+    const track = currentTrack.value
+    const profile = getCircuitProfile(track.folder)
+    const isSprint = Boolean(currentCalendarEntry.value?.sprint)
+
+    if (stage === 'SQ' && !isSprint) {
+      return null
+    }
+    if ((stage === 'FP2' || stage === 'FP3') && isSprint) {
+      return null
+    }
+
+    const baseLapSec = (profile.lengthKm / Math.max(120, profile.avgSpeedKmh)) * 3600
+    const isQuali = stage === 'QUALI' || stage === 'SQ'
+    const ranked = computeQualiRankedDrivers()
+    const topScore = ranked[0]?.qScore || 92
+
+    // DRS is available to ALL drivers during qualifying and practice sessions
+    const classification = ranked.map(({ d, qScore }, idx) => {
+      const deltaSec = Math.max(0, (topScore - qScore) * 0.14 + idx * 0.035)
+      const lapSec = baseLapSec * (isQuali ? 0.948 : 0.978) + deltaSec
+      let segment = stage
+      if (isQuali) {
+        segment = idx < 10 ? 'Q3' : idx < 17 ? 'Q2 (KO)' : 'Q1 (KO)'
+      }
+      return {
+        pos: idx + 1,
+        driverId: d.id,
+        name: d.name,
+        team: d.team,
+        teamColor: d.teamColor,
+        lapSec,
+        lapTime: formatLapTime(lapSec),
+        gap: idx === 0 ? 'POLE' : `+${deltaSec.toFixed(3)}s`,
+        segment,
+        drsOpen: true,
+      }
+    })
+
+    weekendState.stage = stage
+    weekendState.completed[stage] = true
+    weekendState.lastSessionReport = {
+      stage,
+      trackName: track.name,
+      drsAllDrivers: true,
+      classification,
+    }
+
+    const gridIds = classification.map((c) => c.driverId)
+    if (stage === 'SQ') {
+      weekendState.sprintGrid = gridIds
+      sessionType.value = 'SPRINT'
+      setupGrid({ preserveQualiGrid: true })
+    } else if (stage === 'QUALI') {
+      weekendState.qualiGrid = gridIds
+      sessionType.value = 'GP'
+      setupGrid({ preserveQualiGrid: true })
+    }
+
+    const poleDriver = classification[0]
+    addLog(
+      'RACE',
+      `${stage} COMPLETE (${track.name.toUpperCase()}) — P1 ${poleDriver.name.toUpperCase()} (${poleDriver.lapTime})`,
+      0,
+      stage,
+    )
+    addCommentary('SESSION', {
+      stage,
+      poleName: poleDriver.name,
+      lap: 0,
+    })
+
+    return weekendState.lastSessionReport
+  }
+
+  function setupGrid({ preserveQualiGrid = false } = {}) {
     stopLoop()
     const track = currentTrack.value
     const initWet = computeInitialWetness(track)
 
-    // Build arc-length parameterized circuit sampler for this track
+    // Guard Sprint session strictly to the 10 Sprint calendar rounds
+    if (sessionType.value === 'SPRINT' && !currentCalendarEntry.value?.sprint) {
+      sessionType.value = 'GP'
+    }
+
+    // Build arc-length parameterized circuit sampler & cannon-es rigid-body physics world
     const geom = buildCircuitGeometry(track.route || [], track)
-    circuitSampler.value = buildCircuitArcSampler(geom.pathD, getCircuitProfile(track.folder))
+    const initProfile = getCircuitProfile(track.folder)
+    circuitSampler.value = buildCircuitArcSampler(geom.groundPathD || geom.pathD, initProfile)
+    cannonWorld = createF1CannonWorld(initProfile.lengthKm * 1000, driverStates.value)
 
     raceState.running = false
     raceState.paused = false
@@ -316,30 +591,56 @@ export function useF1Sim() {
     raceState.trackWetness = initWet
     raceState.rainTarget = initWet
     raceState.weatherLabel = weatherLabelFromWetness(initWet)
+    raceState.trackRubberGrip = initWet > 20 ? 0.955 : 0.985
     raceState.safetyCar = false
+    raceState.safetyCarLapsLeft = 0
+    raceState.safetyCarReason = ''
+    raceState.flagStatus = 'GREEN'
+    raceState.flagReason = ''
+    raceState.flagTimerSec = 0
     raceLog.value = []
+    commentaryFeed.value = []
+    lastOvertakeCommentarySec = -10
+    lastRecoveryCommentarySec = -10
+    lastDefenseCommentarySec = -10
+    lastSafetyCarTriggeredSec = -120
+    lastSafetyCarClearedSec = -120
+    pairPassCooldown.clear()
+    weekendState.stage = sessionType.value === 'SPRINT' ? 'SPRINT' : 'GP'
 
-    // Qualifying order weighted by qualifying_pace + effective engine + aero + slight randomness
-    const ranked = [...driverStates.value].map((d) => {
-      const team = teamStates[d.teamId]
-      const effEng = calculateEffectiveEngine(team.car.engine, team.durability, team.engineHealth)
-      const qScore =
-        (d.ratings.qualifying_pace || 85) * 0.55 +
-        effEng * 0.2 +
-        (team.car.aero || 80) * 0.15 +
-        (team.car.chassis || 80) * 0.1 +
-        (Math.random() - 0.5) * 6
-      return { d, qScore }
-    })
-    ranked.sort((a, b) => b.qScore - a.qScore)
+    const presetGrid =
+      preserveQualiGrid &&
+      (sessionType.value === 'SPRINT' ? weekendState.sprintGrid : weekendState.qualiGrid)
 
+    let ranked
+    if (Array.isArray(presetGrid) && presetGrid.length === driverStates.value.length) {
+      const byId = new Map(driverStates.value.map((d) => [d.id, d]))
+      ranked = presetGrid.map((id, idx) => ({ d: byId.get(id), qScore: 100 - idx })).filter((x) => x.d)
+    } else {
+      ranked = computeQualiRankedDrivers()
+    }
+
+    const profile = getCircuitProfile(track.folder)
+    const initFuelKg = sessionType.value === 'SPRINT' ? 38 : 104
     ranked.forEach(({ d }, i) => {
       const team = teamStates[d.teamId]
       team.lastRaceWear = 0
+
+      // FIX: Reset DSQ/DNF status on race reset or track change
+      // This prevents DSQ/DNF from persisting across sessions
+      if (d.status === 'DSQ' || d.status === 'DNF') {
+        d.status = 'READY'
+        d.injured = false
+        d.injuryNote = ''
+      }
+
+      d.style = classifyDriverStyle(d.ratings, d.styleOverride || 'auto')
+      const preview = generateStyleCornerTrace(d.ratings, team.car, profile, d.styleOverride || 'auto')
       d.gridPos = i + 1
       d.position = i + 1
       d.progress = 0
       d.tireWear = 0
+      d.stintLaps = 0
       d.speedKmh = 0
       d.gapSec = 0
       d.drsActive = false
@@ -351,6 +652,42 @@ export function useF1Sim() {
       d.lateralOffset = 0
       d.targetLateral = 0
       d.yawWiggle = 0
+      d.frontWingDamage = false
+      d.justOvertakenBy = null
+      d.overtakeCommitUntilSec = -10
+      d.lastMaxDrsDropSec = -99
+      d.damagedLapsRemaining = 0
+      d.trackLimitWarnings = 0
+      d.penaltySec = 0
+      d.ersBattery = 100
+      d.ersMode = 'balanced'
+      d.manualErsOverride = false
+      d.weekendForm = (Math.random() - 0.5) * 0.014 // +/-0.7% setup & weekend form variance
+      d.launchSkill = 1.0 - i * 0.006 + (Math.random() - 0.5) * 0.025
+      d.rhythmOffset = (Math.random() - 0.5) * 0.014
+      d.pitWearOffset = (Math.random() - 0.5) * 7 // natural undercut vs overcut pit window spread
+      d.tireTempC = initWet >= 26 ? 68 : 88
+      d.fuelKg = initFuelKg
+      d.telemetry = {
+        speedKmh: 0,
+        gear: 1,
+        rpm: 4800,
+        throttlePct: 0,
+        brakePct: 0,
+        ersPct: 100,
+        ersMode: 'balanced',
+        tireTempC: d.tireTempC,
+        fuelKg: initFuelKg,
+        latG: 0,
+        longG: 0,
+        downforceN: 0,
+        massKg: F1_DRY_MASS_KG + initFuelKg,
+        entryKmh: preview.entryKmh,
+        apexKmh: preview.apexKmh,
+        exitKmh: preview.exitKmh,
+        peakSpeedKmh: 0,
+        cornerPhase: 'STRAIGHT',
+      }
 
       if (d.injured) {
         d.status = 'DSQ'
@@ -363,7 +700,20 @@ export function useF1Sim() {
       } else {
         d.status = 'READY'
         const isWetStart = initWet >= 26
-        d.tire = isWetStart ? (initWet >= 62 ? 'wet' : d.wetTire || 'intermediate') : d.normalTire || 'medium'
+        const softExpected = getCircuitTireProfile(track.folder, 'soft').expectedLaps
+        const strategicDry =
+          sessionType.value === 'SPRINT'
+            ? activeLaps.value <= 16 && softExpected >= activeLaps.value - 1
+              ? 'soft'
+              : 'medium'
+            : d.normalTire && d.normalTire !== 'medium'
+              ? d.normalTire
+              : i % 3 === 1
+                ? 'soft'
+                : i < 12
+                  ? 'medium'
+                  : 'hard'
+        d.tire = isWetStart ? (initWet >= 62 ? 'wet' : d.wetTire || 'intermediate') : strategicDry
       }
     })
 
@@ -400,6 +750,27 @@ export function useF1Sim() {
     simSpeed.value = order[(idx + 1) % order.length]
   }
 
+  function setDriverErsMode(driverId, modeId, manual = true) {
+    const d = driverStates.value.find((x) => x.id === driverId)
+    if (!d) return
+    if (modeId === 'auto') {
+      d.manualErsOverride = false
+      return
+    }
+    if (!ERS_MODES[modeId]) return
+    if (manual && d.manualErsOverride && d.ersMode === modeId) {
+      d.manualErsOverride = false
+      return
+    }
+    d.ersMode = modeId
+    if (manual) d.manualErsOverride = true
+    if (d.telemetry) d.telemetry.ersMode = modeId
+  }
+
+  function toggleAutoPitStrategy() {
+    autoPitStrategy.value = !autoPitStrategy.value
+  }
+
   function setDriverTire(driverId, tireId, immediatePit = false) {
     const d = driverStates.value.find((x) => x.id === driverId)
     if (!d || !TIRES[tireId]) return
@@ -414,12 +785,13 @@ export function useF1Sim() {
         d.queuedPitTire = tireId
         return
       }
+      const wingExtra = d.frontWingDamage ? 0.55 : 0
       d.status = 'PIT'
-      d.pitTimer = 1.6
+      d.pitTimer = (raceState.safetyCar ? 1.05 : 1.6) + wingExtra
       d.queuedPitTire = tireId
       addLog(
         'PIT',
-        `${d.name} PIT IN -> ${TIRES[tireId].name.toUpperCase()} (${TIRES[tireId].code})`,
+        `${d.name} PIT IN${raceState.safetyCar ? ' (SC)' : ''}${d.frontWingDamage ? ' + FRONT WING SWAP' : ''} -> ${TIRES[tireId].name.toUpperCase()} (${TIRES[tireId].code})`,
         raceState.currentLap,
         'PIT',
       )
@@ -470,12 +842,14 @@ export function useF1Sim() {
       for (const d of driverStates.value) {
         if (d.status === 'READY') d.status = 'RACING'
       }
+      const poleName = sortedStandings.value[0]?.name || 'Pole'
       addLog(
         'RACE',
         `LIGHTS OUT — ${currentTrack.value.name.toUpperCase()} SESSION STARTED (22 CARS)`,
         1,
         'START',
       )
+      addCommentary('LIGHTS_OUT', { poleName, lap: 1 })
     } else {
       addLog('RACE', 'SESSION RESUMED', raceState.currentLap, 'GREEN')
     }
@@ -526,11 +900,111 @@ export function useF1Sim() {
     }
   }
 
+  function triggerYellowFlag(reason, durationSec = 5.5) {
+    if (raceState.finished || raceState.flagStatus === 'RED') return
+    raceState.flagStatus = 'YELLOW'
+    raceState.flagReason = reason
+    raceState.flagTimerSec = Math.max(raceState.flagTimerSec || 0, durationSec)
+    addLog(
+      'RACE',
+      `YELLOW FLAG — ${reason.toUpperCase()} (NO OVERTAKING)`,
+      Math.max(1, raceState.currentLap),
+      'YELLOW FLAG',
+    )
+    addCommentary('YELLOW_FLAG', { reason, lap: Math.max(1, raceState.currentLap) })
+  }
+
+  function triggerRedFlag(reason, durationSec = 6.0) {
+    if (raceState.finished) return
+    raceState.flagStatus = 'RED'
+    raceState.flagReason = reason
+    raceState.flagTimerSec = durationSec
+    raceState.safetyCar = false
+    raceState.safetyCarLapsLeft = 0
+    lastSafetyCarClearedSec = raceState.elapsedSec
+    addLog(
+      'RACE',
+      `RED FLAG — SESSION SUSPENDED (${reason.toUpperCase()} — NO OVERTAKING)`,
+      Math.max(1, raceState.currentLap),
+      'RED FLAG',
+    )
+    addCommentary('RED_FLAG', { reason, lap: Math.max(1, raceState.currentLap) })
+  }
+
+  function clearFlags() {
+    if (raceState.flagStatus === 'GREEN') return
+    const wasRed = raceState.flagStatus === 'RED'
+    raceState.flagStatus = 'GREEN'
+    raceState.flagReason = ''
+    raceState.flagTimerSec = 0
+    raceState.safetyCar = false
+    raceState.safetyCarLapsLeft = 0
+    lastSafetyCarClearedSec = raceState.elapsedSec
+    addLog(
+      'RACE',
+      wasRed ? 'RED FLAG CLEARED — GREEN FLAG RESTART' : 'TRACK CLEAR — GREEN FLAG RACING RESUMES',
+      Math.max(1, raceState.currentLap),
+      'GREEN',
+    )
+    addCommentary(wasRed ? 'RED_FLAG_RESTART' : 'SC_RESTART', { lap: Math.max(1, raceState.currentLap) })
+  }
+
+  function triggerSafetyCar(reason, laps = 2) {
+    if (raceState.safetyCar || raceState.finished || raceState.flagStatus === 'RED') return
+    if (raceState.elapsedSec - lastSafetyCarTriggeredSec < 90) return
+    const totalLaps = activeLaps.value
+    if (raceState.currentLap >= totalLaps - 1) return
+    lastSafetyCarTriggeredSec = raceState.elapsedSec
+    raceState.safetyCar = true
+    raceState.safetyCarLapsLeft = laps
+    raceState.safetyCarReason = reason
+    raceState.flagStatus = 'YELLOW'
+    raceState.flagReason = reason
+    addLog(
+      'RACE',
+      `SAFETY CAR & YELLOW FLAG — ${reason.toUpperCase()} (${laps.toFixed(1)}L — NO OVERTAKING)`,
+      Math.max(1, raceState.currentLap),
+      'SAFETY CAR',
+    )
+    addCommentary('SAFETY_CAR', { reason, lap: Math.max(1, raceState.currentLap) })
+  }
+
   function stepSimulation(dtSec) {
     const track = currentTrack.value
     const totalLaps = activeLaps.value
+    const sampler = circuitSampler.value
+    const profile = sampler?.profile || getCircuitProfile(track.folder)
+    const raceDt = dtSec * TIME_SCALE
+    const realLapSec = (profile.lengthKm / Math.max(120, profile.avgSpeedKmh)) * 3600
+
     raceState.elapsedSec += dtSec
     const stepNorm = dtSec / 0.25
+
+    // Handle Red Flag suspension: freeze cars and disallow all overtaking until cleared
+    if (raceState.flagStatus === 'RED') {
+      raceState.flagTimerSec = Math.max(0, (raceState.flagTimerSec || 0) - dtSec)
+      for (const d of driverStates.value) {
+        d.drsActive = false
+        if (['RACING', 'INJURED', 'PIT'].includes(d.status)) {
+          d.speedKmh = 0
+          d.telemetry.speedKmh = 0
+          d.telemetry.throttlePct = 0
+          d.telemetry.brakePct = 0
+        }
+      }
+      if (raceState.flagTimerSec <= 0) {
+        clearFlags()
+      }
+      return
+    }
+
+    // Countdown standalone Yellow Flag when not driven by Safety Car
+    if (raceState.flagStatus === 'YELLOW' && !raceState.safetyCar) {
+      raceState.flagTimerSec = Math.max(0, (raceState.flagTimerSec || 0) - dtSec)
+      if (raceState.flagTimerSec <= 0) {
+        clearFlags()
+      }
+    }
 
     // Chance-driven dynamic weather evolution (not player-controllable)
     if (Math.random() < 0.032 * dtSec) {
@@ -556,45 +1030,118 @@ export function useF1Sim() {
       const wetPct = Math.round(raceState.trackWetness)
       if (wetPct >= 70) {
         addLog('RAIN', `HEAVY STORM (${wetPct}% WET) — TRACK LOW GRIP`, raceState.currentLap, 'WEATHER')
+        addCommentary('RAIN', { reason: `Heavy rain hitting ${track.name} (${wetPct}% wet) — Full Wets could be needed soon!` })
       } else if (wetPct >= 25) {
         addLog('RAIN', `RAIN DETECTED (${wetPct}% WET) — SURFACE SLIPPERY`, raceState.currentLap, 'WEATHER')
+        addCommentary('RAIN', { reason: `Rain starting to fall at ${track.name} (${wetPct}% wet) — Intermediates coming into play!` })
       } else if (prevLabel !== 'Dry') {
         addLog('RAIN', `TRACK DRYING (${wetPct}% WET) — DRY LINE ACTIVE`, raceState.currentLap, 'WEATHER')
+        addCommentary('RAIN', { reason: `A dry line is forming around ${track.name} — slick crossover window approaching!` })
       }
     }
 
-    const prevOrder = sortedStandings.value.map((d) => d.id)
+    const prevRanked = sortedStandings.value
+    const prevOrder = prevRanked.map((d) => d.id)
+    const leaderPrevProg = prevRanked[0]?.progress || 0
+    const activeOrder = prevRanked.filter((d) => ['RACING', 'INJURED', 'PIT'].includes(d.status))
+    const aheadByDriver = new Map()
+    for (let i = 1; i < activeOrder.length; i++) {
+      aheadByDriver.set(activeOrder[i].id, activeOrder[i - 1])
+    }
+
     const wetNorm = raceState.trackWetness / 100
-    const sampler = circuitSampler.value
+    // Track rubbering-in on dry track vs water washing rubber on wet track
+    if (wetNorm < 0.2) {
+      raceState.trackRubberGrip = Math.min(1.022, raceState.trackRubberGrip + 0.00045 * dtSec)
+    } else {
+      raceState.trackRubberGrip = Math.max(0.94, raceState.trackRubberGrip - 0.0012 * wetNorm * dtSec)
+    }
+
+    const initFuelKg = sessionType.value === 'SPRINT' ? 38 : 104
+    const fuelBurnPerLap = initFuelKg / Math.max(10, totalLaps)
+    const downforceTrim = computeCircuitAeroTrim(profile)
+
+    if (!cannonWorld || cannonWorld.trackLengthM !== Math.max(500, profile.lengthKm * 1000)) {
+      cannonWorld = createF1CannonWorld(profile.lengthKm * 1000, driverStates.value)
+    }
+
+    const cannonInputs = []
+    const activeSimMeta = new Map()
 
     for (const d of driverStates.value) {
       if (d.status === 'DNF' || d.status === 'DSQ' || d.status === 'FINISHED') {
         d.speedKmh = 0
         d.drsActive = false
+        d.telemetry.speedKmh = 0
+        cannonInputs.push({ id: d.id, active: false })
         continue
       }
 
+      if (!d.style) {
+        d.style = classifyDriverStyle(d.ratings, d.styleOverride || 'auto')
+      }
       const team = teamStates[d.teamId]
       const tireSpec = TIRES[d.tire] || TIRES.medium
 
-      // Handle pit stop countdown with realistic pit-lane steer-in
+      // Handle pit stop countdown inside cannon-es pit lane
       if (d.status === 'PIT') {
         d.pitTimer -= dtSec
-        d.speedKmh = 80
+        d.speedKmh = profile.pitLimitKmh || 80
+        d.telemetry.speedKmh = Math.round(d.speedKmh)
+        d.telemetry.cornerPhase = 'PIT'
         d.drsActive = false
-        d.lateralOffset += (-3.1 - d.lateralOffset) * Math.min(1, 5.5 * dtSec)
-        d.yawWiggle *= Math.max(0, 1 - 6 * dtSec)
+        cannonInputs.push({
+          id: d.id,
+          active: true,
+          status: 'PIT',
+          progress: d.progress,
+          currentSpeedKmh: d.speedKmh,
+          pitLimitKmh: profile.pitLimitKmh || 80,
+          targetLateralM: -3.2,
+          targetCornerKmh: profile.pitLimitKmh || 80,
+          cornerPhase: 'PIT',
+          cornerRadiusM: 800,
+          downforceTrim,
+          fuelKg: d.fuelKg ?? initFuelKg,
+          tireId: d.tire,
+          tireTempC: d.tireTempC ?? 74,
+          ersBattery: d.ersBattery ?? 75,
+          ersMode: 'harvest',
+          car: team.car,
+          ratings: d.ratings,
+          effectiveEngine: team.car.engine,
+          gripMult: 1.0,
+          safetyCar: raceState.safetyCar,
+          trackWetness: raceState.trackWetness,
+        })
         if (d.pitTimer <= 0) {
           d.tire = d.queuedPitTire || smartTireForWetness(raceState.trackWetness, 'medium')
           d.queuedPitTire = null
           d.tireWear = 0
+          d.stintLaps = 0
+          d.tireTempC = ['intermediate', 'wet'].includes(d.tire) ? 58 : 74
+          const repairedWing = d.frontWingDamage
+          d.frontWingDamage = false
+      d.justOvertakenBy = null
+      d.overtakeCommitUntilSec = -10
+      d.lastMaxDrsDropSec = -99
+          d.damagedLapsRemaining = 0
           d.status = 'RACING'
+          const pitLap = Math.max(1, Math.floor(d.progress) + 1)
           addLog(
             'PIT',
-            `${d.name} PIT OUT ON ${TIRES[d.tire].name.toUpperCase()} (${TIRES[d.tire].code})`,
-            Math.max(1, Math.floor(d.progress) + 1),
+            `${d.name} PIT OUT ON ${TIRES[d.tire].name.toUpperCase()} (${TIRES[d.tire].code})${repairedWing ? ' — FRONT WING REPLACED' : ''}`,
+            pitLap,
             'PIT',
           )
+          if (repairedWing) {
+            addCommentary('WING_REPAIRED', {
+              driverName: d.name,
+              teamName: team.name,
+              tireName: TIRES[d.tire].name,
+              lap: pitLap,
+            })
+          }
         }
         continue
       }
@@ -610,73 +1157,37 @@ export function useF1Sim() {
         grip = tireSpec.wetGrip * (d.tire === 'wet' ? 1.03 : 0.92)
       }
 
-      // Tire wear penalty
       const wearPenalty = d.tireWear > 75 ? (d.tireWear - 75) * 0.008 : 0
-      grip = Math.max(0.28, grip - wearPenalty)
+      grip = Math.max(0.32, grip - wearPenalty)
 
-      // Engine effective power & durability trade-off
       const effEngine = calculateEffectiveEngine(team.car.engine, team.durability, team.engineHealth)
+      const lateBraking = (d.ratings.late_braking ?? 82) / 100
+      const cornerEntry = (d.ratings.corner_entry ?? 82) / 100
+      const tireMgmt = (d.ratings.tire_mgmt ?? 82) / 100
 
-      // Driver personality traits - make them VERY impactful (Max Verstappen effect)
-      // late_braking: how late they brake - massive corner speed advantage
-      // corner_entry: aggressive turn-in speed - faster apex but higher risk
-      // tire_mgmt: multiplies tire life significantly
-      // defense: makes them harder to pass
-      // aggression: increases overtaking attempts and incident risk
-      const lateBraking = (d.ratings.late_braking || 50) / 100 // 0..1
-      const cornerEntry = (d.ratings.corner_entry || 50) / 100
-      const tireMgmt = (d.ratings.tire_mgmt || 50) / 100
-      const defense = (d.ratings.defense || 50) / 100
-      const aggression = (d.ratings.aggression || 50) / 100
-
-      // Base driver pace - heavily weight pace and qualifying_pace for Verstappen-like drivers
-      const driverPace =
-        (d.ratings.pace || 85) * 0.4 +
-        (d.ratings.qualifying_pace || 85) * 0.25 +
-        (d.ratings.racecraft || 85) * 0.2 +
-        (d.ratings.experience || 80) * 0.05 +
-        effEngine * 0.06 +
-        (team.car.aero || 80) * 0.04
-
-      // DRS boost on straights (disabled in heavy rain)
-      const lapFrac = ((d.progress % 1) + 1) % 1
-      const inDrsZone = track.zones?.length > 0 && wetNorm < 0.5 && (lapFrac < 0.14 || (lapFrac > 0.45 && lapFrac < 0.57))
-      d.drsActive = inDrsZone && d.position > 1 && Math.random() < 0.45
-      const drsBonus = d.drsActive ? 1.045 : 1.0
-
-      // Injured driver struggles with pace & risks disqualification
-      const injuryFactor = d.injured ? 0.75 : 1.0
-
-      // Use circuit physics arc sampler for precise corner-by-corner target speeds
-      let curveFactor = 1
-      let targetKmh = 280
+      let arcSample
       if (sampler) {
-        const arcSample = sampleArcCircuitPoint(sampler, d.progress, d.lateralOffset || 0)
-        targetKmh = arcSample.targetKmh
-        curveFactor = arcSample.cornerFactor
+        arcSample = sampleArcCircuitPoint(sampler, d.progress, d.lateralOffset || 0)
       } else {
-        curveFactor = curvatureSpeedFactor(track.route, d.progress)
+        const cf = curvatureSpeedFactor(track.route, d.progress)
+        arcSample = {
+          targetKmh: profile.avgSpeedKmh * cf,
+          cornerFactor: cf,
+          cornerPhase: cf < 0.8 ? 'APEX' : 'STRAIGHT',
+          cornerLoad: Math.max(0, 1 - cf),
+          brakeLoad: 0,
+        }
       }
 
-      // Verstappen-style: Late braking allows carrying SIGNIFICANTLY more speed into corners
-      // Up to +12% corner speed at max late_braking (100)
-      const lateBrakingBonus = 1 + lateBraking * 0.12
+      const targetKmh = computeStyleTargetSpeedKmh({
+        arcSample,
+        ratings: d.ratings,
+        car: team.car,
+        effectiveEngine: effEngine,
+        style: d.style,
+        styleOverride: d.styleOverride || 'auto',
+      })
 
-      // Aggressive corner entry - faster apex but higher incident risk
-      // Up to +8% corner entry speed at max corner_entry
-      const cornerEntryBonus = 1 + cornerEntry * 0.08
-
-      // Tire management - MASSIVE effect on tire longevity
-      // Up to +40% tire life at max tire_mgmt (Verstappen/Perez level)
-      const tireMgmtFactor = 1 + tireMgmt * 0.4
-
-      // Defense makes you harder to pass - reduces overtaking success against you
-      // Not directly in pace calc but used in overtaking logic
-
-      // Aggression increases overtaking attempts and slightly higher corner speeds
-      const aggressionBonus = 1 + aggression * 0.03
-
-      // Dynamic pace degradation (tire cliff, engine derate, injury, fuel)
       const dynDegradation = computeDynamicPaceDegradation({
         tireWear: d.tireWear,
         engineHealth: team.engineHealth,
@@ -685,62 +1196,435 @@ export function useF1Sim() {
         fuelFractionRemaining: Math.max(0, 1 - d.progress / totalLaps),
       })
 
-      // Smooth momentum acceleration / braking + human lateral racing line & overtaking weave
-      const baseLapRate = 0.052 + (driverPace - 75) * 0.00055
-      const targetLapRate = baseLapRate * curveFactor * grip * drsBonus * injuryFactor * dynDegradation.totalMult * lateBrakingBonus * cornerEntryBonus
-      const accelLerp = Math.min(1, 3.6 * dtSec)
-      d.currentRate += (targetLapRate - d.currentRate) * accelLerp
+      const ahead = aheadByDriver.get(d.id) || null
+      const gapAheadLaps = ahead ? Math.max(0, ahead.progress - d.progress) : null
+      const gapAheadSec = gapAheadLaps !== null ? gapAheadLaps * realLapSec : null
 
-      // Apex-hugging racing line + overtakes weave side-to-side when closing on car ahead
-      const apexBias = (1 - curveFactor) * (d.seat === 1 ? -1.4 : -0.95)
-      const battlePull = d.drsActive ? (d.position % 2 === 0 ? 1.55 : -1.55) : (Math.sin(raceState.elapsedSec * 1.1 + d.gridPos) * 0.35)
-      d.targetLateral = apexBias + battlePull
-      d.lateralOffset += (d.targetLateral - d.lateralOffset) * Math.min(1, 2.8 * dtSec)
-      d.yawWiggle *= Math.max(0, 1 - 4.2 * dtSec)
+      const lapFrac = ((d.progress % 1) + 1) % 1
+      const isFlagNeutralized = raceState.safetyCar || raceState.flagStatus !== 'GREEN'
 
-      const jitter = 1 + (Math.random() - 0.5) * 0.022
-      const prevLapInt = Math.floor(Math.max(0, d.progress))
-      const stepProgress = Math.max(0.015, d.currentRate * jitter) * dtSec
-      d.progress += stepProgress
-      d.speedKmh = Math.round(targetKmh * (d.currentRate / baseLapRate) * (0.95 + Math.random() * 0.08))
+      // Rare Max Goatstappen tactical drop-back from P1 -> P2 within 1s to grab DRS
+      if (
+        d.id === 'max_verstappen' &&
+        !ahead &&
+        !isFlagNeutralized &&
+        d.progress >= 1.2 &&
+        raceState.elapsedSec - (d.lastMaxDrsDropSec || -99) > 45
+      ) {
+        const p2 = activeOrder[1]
+        if (
+          p2 &&
+          p2.status === 'RACING' &&
+          d.progress - p2.progress > 0 &&
+          (d.progress - p2.progress) * realLapSec <= 0.45 &&
+          ((lapFrac > 0.39 && lapFrac < 0.44) || (lapFrac > 0.91 && lapFrac < 0.96)) &&
+          Math.random() < 0.22 * dtSec
+        ) {
+          d.progress = Math.max(0, p2.progress - 0.28 / realLapSec)
+          d.lastMaxDrsDropSec = raceState.elapsedSec
+          addLog(
+            'DRS',
+            `${d.name} DROPS TO P2 WITHIN 1.0s OF ${p2.name} TO CLAIM DRS`,
+            Math.max(1, raceState.currentLap),
+            'DRS TACTIC',
+          )
+          addCommentary('MAX_DRS_SWITCHBACK', {
+            driverName: d.name,
+            passedName: p2.name,
+            lap: Math.max(1, raceState.currentLap),
+          })
+        }
+      }
+
+      const inDrsZone =
+        track.zones?.length > 0 &&
+        wetNorm < 0.45 &&
+        (lapFrac < 0.16 ||
+          (lapFrac > 0.4 && lapFrac < 0.58) ||
+          (track.zones.length >= 2 && lapFrac > 0.72 && lapFrac < 0.85))
+
+      // Race leader (P1, !ahead) can NEVER open DRS; only P2+ within 1.0s under Green Flag
+      d.drsActive = Boolean(
+        !isFlagNeutralized &&
+          ahead &&
+          d.position >= 2 &&
+          d.progress >= 1.0 &&
+          inDrsZone &&
+          gapAheadSec !== null &&
+          gapAheadSec <= 1.0,
+      )
+      const drsMult = d.drsActive ? 1.048 : 1.0
+
+      const isSlipstream =
+        !isFlagNeutralized &&
+        (arcSample.cornerPhase === 'STRAIGHT' || arcSample.cornerPhase === 'EXIT') &&
+        gapAheadSec !== null &&
+        gapAheadSec > 0.15 &&
+        gapAheadSec <= 2.2
+      const slipstreamMult = isSlipstream && !d.drsActive ? 1.012 : 1.0
+      const isDirtyAir =
+        !isFlagNeutralized &&
+        (arcSample.cornerPhase === 'APEX' || arcSample.cornerPhase === 'EXIT') &&
+        gapAheadSec !== null &&
+        gapAheadSec <= 0.75
+
+      if (d.teamId !== playerTeam.value.id || !d.manualErsOverride) {
+        if (d.ersBattery < 20) d.ersMode = 'harvest'
+        else if (!isFlagNeutralized && gapAheadSec !== null && gapAheadSec <= 1.4 && d.ersBattery > 25) {
+          d.ersMode = 'overtake'
+        } else {
+          d.ersMode = 'balanced'
+        }
+      }
+
+      let inBattle = false
+      let battleCapKmh = profile.topSpeedKmh + 26
+      let battleSurge = raceState.elapsedSec < (d.overtakeCommitUntilSec || -10) ? 1.015 : 1.0
+      if (ahead && gapAheadSec !== null && gapAheadSec <= 1.15) {
+        if (isFlagNeutralized) {
+          // Strict NO overtaking under Yellow/Red Flags or Safety Car
+          if (gapAheadLaps < 0.0055) {
+            battleCapKmh = Math.min(battleCapKmh, Math.max(90, (ahead.speedKmh || 140) * 0.975))
+          }
+        } else {
+          inBattle = true
+          // Faster pace + aggression vs defender's pace + defense
+          const attPower =
+            (d.ratings.pace || 85) * 0.45 +
+            (d.ratings.aggression || 85) * 0.35 +
+            (d.ratings.late_braking ?? 82) * 0.2 +
+            (d.style?.overtakeAggression || 1) * 10
+          const defPower =
+            (ahead.ratings.pace || 85) * 0.42 +
+            (ahead.ratings.defense || 85) * 0.4 +
+            (ahead.ratings.racecraft || 85) * 0.18 +
+            (ahead.style?.defenseStrength || 1) * 10
+
+          // Similar-pace counter-overtake: driver who just got passed can steal the position back once
+          const elapsedSincePass = d.justOvertakenBy ? raceState.elapsedSec - d.justOvertakenBy.atElapsedSec : -1
+          const canCounterSteal =
+            d.justOvertakenBy?.driverId === ahead.id &&
+            !d.justOvertakenBy.switchedBack &&
+            elapsedSincePass >= 2.2 &&
+            elapsedSincePass <= 6.5 &&
+            Math.abs((d.ratings.pace || 85) - (ahead.ratings.pace || 85)) <= 4
+
+          const tireAdvantage = (ahead.tireWear || 0) - (d.tireWear || 0) > 8
+
+          // Dual high-aggression crash/DNF risk
+          if (
+            (d.ratings.aggression || 80) >= 88 &&
+            (ahead.ratings.aggression || 80) >= 88 &&
+            d.progress >= 0.32 &&
+            gapAheadSec <= 0.38
+          ) {
+            const aggAvg = ((d.ratings.aggression + ahead.ratings.aggression) * 0.5 - 85) / 15
+            const crashProb = 0.00035 * (1 + Math.max(0, aggAvg)) * dtSec
+            if (Math.random() < crashProb) {
+              const victim = Math.random() < 0.5 ? d : ahead
+              const rival = victim === d ? ahead : d
+              victim.status = 'DNF'
+              const lapNum = Math.max(1, Math.floor(victim.progress) + 1)
+              addLog(
+                'DNF',
+                `${victim.name} DNF — HIGH-AGGRESSION COLLISION WITH ${rival.name}`,
+                lapNum,
+                'DNF',
+              )
+              addCommentary('AGGRESSION_CRASH', {
+                driverName: victim.name,
+                passedName: rival.name,
+                lap: lapNum,
+              })
+              triggerYellowFlag(`${victim.name} & ${rival.name} crash`, 5.5)
+              if (victim === d) continue
+            }
+          }
+
+          const recentlyOvertaken =
+            d.justOvertakenBy?.driverId === ahead.id && elapsedSincePass >= 0 && elapsedSincePass < 2.2
+
+          if (recentlyOvertaken) {
+            // Brief settle after being passed so cars don't micro-flicker on the same frame
+            battleCapKmh = Math.min(battleCapKmh, (ahead.speedKmh || 240) * 0.99)
+          } else if (canCounterSteal) {
+            battleSurge = Math.max(battleSurge, 1.022)
+          } else if (!d.drsActive && !tireAdvantage && defPower > attPower + 3.2 && gapAheadSec <= 0.35) {
+            // Enough defense and pace holds the position
+            battleCapKmh = Math.min(battleCapKmh, (ahead.speedKmh || 240) * 0.992)
+            if (gapAheadSec <= 0.25 && Math.random() < 0.08 * dtSec) {
+              addCommentary('DEFENSE_HOLD', {
+                driverName: ahead.name,
+                passedName: d.name,
+                position: ahead.position,
+                lap: Math.max(1, raceState.currentLap),
+              })
+            }
+          } else {
+            battleSurge = Math.max(
+              battleSurge,
+              d.drsActive ? 1.018 : tireAdvantage ? 1.022 : attPower >= defPower - 1.5 ? 1.014 : 1.006,
+            )
+          }
+        }
+      }
+
+      if (raceState.safetyCar) {
+        const behindLeader = leaderPrevProg - d.progress
+        const scCap = behindLeader > 0.035 ? 185 : 148
+        battleCapKmh = Math.min(battleCapKmh, scCap)
+      } else if (raceState.flagStatus === 'YELLOW') {
+        battleCapKmh = Math.min(battleCapKmh, 175)
+      }
+
+      const prevRhythm = d.rhythmOffset || 0
+      const nextRhythm =
+        prevRhythm * Math.max(0, 1 - 0.04 * dtSec) +
+        (Math.random() - 0.5) * 0.0085 * Math.sqrt(Math.max(0.01, dtSec))
+      d.rhythmOffset = Math.max(-0.011, Math.min(0.011, nextRhythm))
+      const launchMult = d.progress < 0.035 ? d.launchSkill || 1.0 : 1.0
+      const formFactor = (1 + (d.weekendForm || 0) + d.rhythmOffset) * launchMult
+
+      const apexBiasM = (1 - arcSample.cornerFactor) * (d.seat === 1 ? -2.2 : -1.5)
+      const idleWeaveM = Math.sin(raceState.elapsedSec * 1.1 + d.gridPos) * 0.75
+      let targetLateralM = apexBiasM + idleWeaveM
+      if (inBattle && ahead) {
+        const aheadLatM = (ahead.lateralOffset || 0) / 0.14
+        // Pull cleanly out to the clear passing lane so cannon-es chassis boxes clear cleanly
+        targetLateralM = aheadLatM >= 0 ? -4.2 : 4.2
+      } else if (d.drsActive) {
+        targetLateralM = apexBiasM + (d.position % 2 === 0 ? 3.2 : -3.2)
+      }
+
+      // Compound pace differential (Softs faster when fresh) + progressive tire degradation over stint (resets to 1.0 on pit stop)
+      const compoundPaceMult = wetNorm <= 0.18 ? 1 + ((tireSpec.dryGrip || 1) - 1) * 0.35 : 1.0
+      const disableCollisions =
+        isFlagNeutralized || raceState.elapsedSec - lastSafetyCarClearedSec < 6.0 || d.progress < 0.28
+
+      cannonInputs.push({
+        id: d.id,
+        active: true,
+        status: d.status,
+        progress: d.progress,
+        currentSpeedKmh: d.speedKmh > 0.5 ? d.speedKmh : 0,
+        targetCornerKmh:
+          targetKmh *
+          compoundPaceMult *
+          drsMult *
+          slipstreamMult *
+          battleSurge *
+          formFactor *
+          dynDegradation.tireMult *
+          dynDegradation.injuryMult *
+          dynDegradation.engineMult,
+        cornerPhase: arcSample.cornerPhase,
+        cornerRadiusM: arcSample.cornerRadiusM || 450,
+        downforceTrim,
+        fuelKg: d.fuelKg ?? initFuelKg,
+        tireId: d.tire,
+        tireTempC: d.tireTempC ?? 88,
+        tireWear: d.tireWear,
+        ersBattery: d.ersBattery ?? 75,
+        ersMode: d.ersMode || 'balanced',
+        car: team.car,
+        ratings: d.ratings,
+        effectiveEngine: effEngine,
+        gripMult: grip * (raceState.trackRubberGrip || 1.0),
+        brakeResponse: d.style.brakeResponse || 1,
+        throttleResponse: d.style.throttleResponse || 1,
+        drsActive: d.drsActive,
+        slipstream: isSlipstream,
+        dirtyAir: isDirtyAir,
+        frontWingDamage: d.frontWingDamage,
+        trackWetness: raceState.trackWetness,
+        safetyCar: raceState.safetyCar,
+        disableCollisions,
+        speedCapKmh: battleCapKmh,
+        targetLateralM,
+      })
+
+      activeSimMeta.set(d.id, {
+        team,
+        tireSpec,
+        arcSample,
+        lateBraking,
+        cornerEntry,
+        tireMgmt,
+        prevProgress: d.progress,
+      })
+    }
+
+    // Step all 22 rigid bodies together inside cannon-es CANNON.World
+    const cannonResult = stepF1CannonRaceWorld(cannonWorld, cannonInputs, raceDt)
+
+    // Process real rigid-body car-to-car contact impulses from cannon-es (disabled during SC/restart grace window)
+    if (!raceState.safetyCar && raceState.flagStatus === 'GREEN' && raceState.elapsedSec - lastSafetyCarClearedSec >= 6.0) {
+      for (const col of cannonResult.collisions) {
+        const dA = driverStates.value.find((x) => x.id === col.driverA)
+        const dB = driverStates.value.find((x) => x.id === col.driverB)
+        if (!dA || !dB || dA.status !== 'RACING' || dB.status !== 'RACING') continue
+        if (Math.min(dA.progress, dB.progress) < 0.28) continue
+        const lapNum = Math.max(1, Math.floor(Math.max(dA.progress, dB.progress)) + 1)
+        if (col.impactMs >= 26.0) {
+          const victim = Math.random() < 0.5 ? dA : dB
+          victim.status = 'DNF'
+          addLog('DNF', `${victim.name} DNF — WHEEL-TO-WHEEL CRASH WITH ${victim === dA ? dB.name : dA.name}`, lapNum, 'DNF')
+          addCommentary('DNF', { driverName: victim.name, teamName: teamStates[victim.teamId]?.name, reason: 'wheel-to-wheel collision', lap: lapNum })
+          if (Math.random() < 0.28) {
+            triggerSafetyCar(`${victim.name} collision debris`, 1.5)
+          }
+        } else if (col.impactMs >= 14.5) {
+          const clipped = dA.progress <= dB.progress ? dA : dB
+          if (!clipped.frontWingDamage) {
+            clipped.frontWingDamage = true
+            clipped.damagedLapsRemaining = 2.6
+            addLog('PIT', `${clipped.name} FRONT WING CLIPPED IN CONTACT WITH ${clipped === dA ? dB.name : dA.name}`, lapNum, 'FRONT WING')
+            addCommentary('FRONT_WING', { driverName: clipped.name, lap: lapNum })
+          }
+        }
+      }
+    }
+
+    // Apply cannon-es physics outputs back to race state & run tire/engine/rules lifecycle
+    for (const d of driverStates.value) {
+      const meta = activeSimMeta.get(d.id)
+      const phys = cannonResult.resultsByDriver.get(d.id)
+      if (!meta || !phys) {
+        if (d.status === 'PIT' && phys) {
+          d.progress = phys.progress
+          d.lateralOffset = phys.lateralOffset
+        }
+        continue
+      }
+
+      const { team, tireSpec, arcSample, lateBraking, cornerEntry, tireMgmt, prevProgress } = meta
+      const prevLapInt = Math.floor(Math.max(0, prevProgress))
+      const stepProgress = Math.max(0, phys.progress - prevProgress)
+
+      d.progress = phys.progress
+      d.speedKmh = phys.speedKmh
+      d.lateralOffset = phys.lateralOffset
+      d.yawWiggle = phys.yawWiggle
+      d.tireTempC = phys.tireTempC
+      d.ersBattery = phys.ersBattery
+
+      const ersFuelMult = d.ersMode === 'overtake' ? 1.04 : d.ersMode === 'harvest' ? 0.96 : 1.0
+      d.fuelKg = Math.max(1.2, (d.fuelKg ?? initFuelKg) - fuelBurnPerLap * ersFuelMult * stepProgress)
+
+      const roundedSpd = Math.round(d.speedKmh)
+      d.telemetry.speedKmh = roundedSpd
+      d.telemetry.gear = phys.gear
+      d.telemetry.rpm = phys.rpm
+      d.telemetry.throttlePct = phys.throttlePct
+      d.telemetry.brakePct = phys.brakePct
+      d.telemetry.ersPct = Math.round(phys.ersBattery)
+      d.telemetry.ersMode = d.ersMode
+      d.telemetry.tireTempC = Math.round(phys.tireTempC)
+      d.telemetry.fuelKg = Math.round(d.fuelKg * 10) / 10
+      d.telemetry.latG = phys.latG
+      d.telemetry.longG = phys.longG
+      d.telemetry.downforceN = phys.downforceN
+      d.telemetry.massKg = phys.massKg
+      d.telemetry.cornerPhase = arcSample.cornerPhase
+      d.telemetry.peakSpeedKmh = Math.max(d.telemetry.peakSpeedKmh, roundedSpd)
+      if (arcSample.cornerPhase === 'BRAKING') {
+        d.telemetry.entryKmh = d.telemetry.entryKmh
+          ? Math.round(d.telemetry.entryKmh * 0.8 + roundedSpd * 0.2)
+          : roundedSpd
+      } else if (arcSample.cornerPhase === 'APEX') {
+        d.telemetry.apexKmh = d.telemetry.apexKmh
+          ? Math.round(d.telemetry.apexKmh * 0.8 + roundedSpd * 0.2)
+          : roundedSpd
+      } else if (arcSample.cornerPhase === 'EXIT') {
+        d.telemetry.exitKmh = d.telemetry.exitKmh
+          ? Math.round(d.telemetry.exitKmh * 0.8 + roundedSpd * 0.2)
+          : roundedSpd
+      }
 
       const curLapInt = Math.floor(Math.max(0, d.progress))
       const lapDelta = Math.max(0, stepProgress)
 
-      // Tire wear progression with tire management skill (wet tires wear quickly on dry track!)
-      const dryWetMultiplier = wetNorm < 0.15 && (d.tire === 'intermediate' || d.tire === 'wet') ? 2.4 : 1.0
-      const tireWearRate = tireSpec.wearPerLap * dryWetMultiplier * (1 / tireMgmtFactor)
+      // Tire wear progression calibrated to circuit compound wear/lap + tire_mgmt + driving style
+      const circuitTire = getCircuitTireProfile(track.folder, d.tire)
+      const baseWearPerLap = circuitTire.wearPerLap ?? tireSpec.wearPerLap
+      const tireMgmtFactor = 1 + (tireMgmt - 0.85) * 0.9
+      const styleWearAdjust = Math.max(0.84, (d.style.tireStress || 1) - Math.max(0, tireMgmt - 0.88) * 0.6)
+      const dryWetMultiplier =
+        wetNorm < 0.15 && (d.tire === 'intermediate' || d.tire === 'wet') ? 2.4 : 1.0
+      const scWearScale = raceState.safetyCar ? 0.45 : 1.0
+      const tireWearRate =
+        baseWearPerLap *
+        dryWetMultiplier *
+        styleWearAdjust *
+        scWearScale *
+        (1 / tireMgmtFactor)
       d.tireWear = Math.min(100, d.tireWear + tireWearRate * lapDelta)
+      d.stintLaps = (d.stintLaps || 0) + lapDelta
 
       // Engine damage progression: 15-20% per full GP race (0.35x for Sprint) scaled by durability!
       const sprintScale = sessionType.value === 'SPRINT' ? 0.35 : 1.0
-      const raceTargetWear = (expectedRaceEngineWear(team.durability) + (Math.random() - 0.5) * 0.04) * sprintScale
+      const raceTargetWear =
+        (expectedRaceEngineWear(team.durability) + (Math.random() - 0.5) * 0.04) * sprintScale
       const stepEngineWear = (raceTargetWear / totalLaps) * lapDelta
       const teamShareWear = stepEngineWear * 0.5
       team.engineHealth = Math.max(0, team.engineHealth - teamShareWear)
       team.lastRaceWear += teamShareWear
       d.raceEngineWear += stepEngineWear
 
-      // Check AI pit strategy (switches between configured normalTire & wetTire)
-      if (d.teamId !== playerTeam.value.id && d.progress > 1.2 && d.progress < totalLaps - 2) {
+      // Pit strategy (AI + player team when Auto Pit Strategy is active)
+      const canAutoPit = d.teamId !== playerTeam.value.id || autoPitStrategy.value
+      if (canAutoPit && d.progress > 1.2 && d.progress < totalLaps - 2) {
+        const isSprintRace = sessionType.value === 'SPRINT'
         const wrongDryOnWet = wetNorm > 0.34 && !['intermediate', 'wet'].includes(d.tire)
         const wrongWetOnDry = wetNorm < 0.12 && ['intermediate', 'wet'].includes(d.tire)
-        if (wrongDryOnWet || wrongWetOnDry || d.tireWear > 76) {
+        const scPitWindow = !isSprintRace && raceState.safetyCar && d.tireWear > 44
+        const expectedLaps = circuitTire.expectedLaps || 24
+        const expectedWearTarget = Math.min(78, Math.max(52, baseWearPerLap * expectedLaps))
+        const wearLimit = isSprintRace ? 86 : expectedWearTarget + (d.pitWearOffset || 0)
+        const stintExceeded = !isSprintRace && d.stintLaps >= expectedLaps + 1
+        if (d.frontWingDamage || wrongDryOnWet || wrongWetOnDry || d.tireWear > wearLimit || stintExceeded || scPitWindow) {
+          const lapsLeft = totalLaps - d.progress
+          const softProfile = getCircuitTireProfile(track.folder, 'soft')
+          const medProfile = getCircuitTireProfile(track.folder, 'medium')
           const nextTire =
             wetNorm >= 0.62
               ? 'wet'
               : wetNorm >= 0.26
                 ? d.wetTire || 'intermediate'
-                : d.tireWear > 76
-                  ? 'hard'
-                  : d.normalTire || smartTireForWetness(raceState.trackWetness, 'medium')
-          if (nextTire !== d.tire || d.tireWear > 76) {
+                : lapsLeft <= softProfile.expectedLaps - 1
+                  ? 'soft'
+                  : d.tireWear > wearLimit || stintExceeded || scPitWindow
+                    ? lapsLeft > medProfile.expectedLaps + 2
+                      ? 'hard'
+                      : 'medium'
+                    : d.normalTire || smartTireForWetness(raceState.trackWetness, 'medium')
+          if (d.frontWingDamage || nextTire !== d.tire || d.tireWear > wearLimit || stintExceeded || scPitWindow) {
             setDriverTire(d.id, nextTire, true)
           }
         }
       }
 
-      // Check engine failure when health drops critical
+      // Track black-and-orange meatball flag countdown if driving with broken front wing
+      if (d.frontWingDamage) {
+        d.damagedLapsRemaining = Math.max(0, (d.damagedLapsRemaining || 0) - lapDelta)
+        if (d.damagedLapsRemaining <= 0) {
+          d.status = 'DSQ'
+          addLog(
+            'DSQ',
+            `${d.name} BLACK FLAG (DSQ) — IGNORED MEATBALL FLAG WITH BROKEN FRONT WING`,
+            curLapInt + 1,
+            'BLACK FLAG',
+          )
+          addCommentary('DSQ', {
+            driverName: d.name,
+            reason: 'ignoring meatball flag for unsafe front wing damage',
+            lap: curLapInt + 1,
+          })
+          continue
+        }
+      }
+
+      // Check engine failure when health drops critical -> DNF (mechanical failure)
       const failChance =
         team.engineHealth <= 2
           ? 0.35 * stepNorm
@@ -750,90 +1634,150 @@ export function useF1Sim() {
       if (Math.random() < failChance) {
         d.status = 'DNF'
         addLog(
-          'ENGINE',
+          'DNF',
           `${d.name} (${team.name}) DNF — POWER UNIT FAILURE (${Math.round(team.engineHealth)}% HEALTH)`,
           curLapInt + 1,
-          'PU FAIL',
+          'DNF',
         )
+        addCommentary('DNF', {
+          driverName: d.name,
+          teamName: team.name,
+          reason: 'power unit failure',
+          lap: curLapInt + 1,
+        })
         continue
       }
 
-      // Racing incidents, wet-weather shunts, injuries & steward disqualifications (scaled cleanly by dtSec)
+      // Realistic F1 incidents:
+      // 1) Recoverable off-track/kerb slip (~45%), 2) Minor front-wing damage (~27%),
+      // 3) Race-ending DNF crash/spin/mechanical (~24%), 4) Rule warnings / rare DSQ (~4%)
       const slicksOnWet = wetNorm > 0.22 && ['soft', 'medium', 'hard'].includes(d.tire)
-      const awarenessFactor = 1.4 - (d.ratings.awareness || 85) / 145
-      const aggrFactor = 0.85 + (d.ratings.aggression || 85) / 195
-      // Verstappen-style: high late_braking and corner_entry increases incident risk in corners
-      const riskyDrivingFactor = 1 + (lateBraking + cornerEntry) * 0.4 // up to +80% incident risk for max aggression
-      const wearRisk = d.tireWear > 72 ? 0.0035 : 0
-      const baseIncidentPerSec = (0.002 + wetNorm * 0.0085 + (slicksOnWet ? 0.012 : 0) + wearRisk) * awarenessFactor * aggrFactor * riskyDrivingFactor
+      const awarenessFactor = 1.35 - (d.ratings.awareness || 85) / 145
+      const aggrFactor = 0.88 + (d.ratings.aggression || 85) / 210
+      const riskyDrivingFactor =
+        (1 + (lateBraking + cornerEntry) * 0.22) * (d.style.incidentRisk || 1)
+      const wearRisk = d.tireWear > 74 ? 0.00028 : 0
+      const scIncidentScale = raceState.safetyCar ? 0.12 : 1.0
+      const baseIncidentPerSec =
+        (0.00012 + wetNorm * 0.00065 + (slicksOnWet ? 0.0012 : 0) + wearRisk) *
+        awarenessFactor *
+        aggrFactor *
+        riskyDrivingFactor *
+        scIncidentScale
 
       if (d.progress > 0.3 && Math.random() < baseIncidentPerSec * dtSec) {
-        const severity = Math.random()
-        if (severity < 0.35) {
-          d.progress = Math.max(0, d.progress - 0.05)
-          d.lateralOffset = (Math.random() < 0.5 ? -1 : 1) * 2.2
-          d.yawWiggle = (Math.random() < 0.5 ? -1 : 1) * 24
+        const roll = Math.random()
+        if (roll < 0.45) {
+          // Recoverable off-track excursion / kerb snap
+          d.progress = Math.max(0, d.progress - 0.04)
+          d.speedKmh = Math.max(55, d.speedKmh * 0.65)
+          d.lateralOffset = (Math.random() < 0.5 ? -1 : 1) * 0.88
+          d.yawWiggle = (Math.random() < 0.5 ? -1 : 1) * 22
           addLog(
             'RAIN',
             slicksOnWet
-              ? `${d.name} OFF-TRACK SLIP (${d.tire.toUpperCase()} ON WET)`
-              : `${d.name} KERB IMPACT / WIDE MOMENT`,
+              ? `${d.name} OFF-TRACK SLIP & RECOVERY (${d.tire.toUpperCase()} ON WET)`
+              : `${d.name} WIDE MOMENT / KERB SNAP — RECOVERED`,
             curLapInt + 1,
-            'INCIDENT',
+            'RECOVERY',
           )
-        } else if (severity < 0.74) {
-          d.progress = Math.max(0, d.progress - 0.14)
-          d.lateralOffset = (Math.random() < 0.5 ? -1 : 1) * 2.5
-          d.yawWiggle = (Math.random() < 0.5 ? -1 : 1) * 32
-          d.injured = true
-          d.injuryNote = 'Wrist & rib bruise from barrier impact'
-          d.status = 'INJURED'
+          addCommentary('RECOVERY', { driverName: d.name, lap: curLapInt + 1 })
+        } else if (roll < 0.72) {
+          // Minor contact -> front wing damage (can be changed at pit stop!)
+          d.progress = Math.max(0, d.progress - 0.06)
+          d.speedKmh = Math.max(50, d.speedKmh * 0.62)
+          d.lateralOffset = (Math.random() < 0.5 ? -1 : 1) * 0.92
+          d.yawWiggle = (Math.random() < 0.5 ? -1 : 1) * 24
+          if (!d.frontWingDamage) {
+            d.frontWingDamage = true
+            d.damagedLapsRemaining = 2.6
+            addLog(
+              'PIT',
+              `${d.name} FRONT WING DAMAGE — NEEDS PIT STOP FOR NOSE CONE`,
+              curLapInt + 1,
+              'FRONT WING',
+            )
+            addCommentary('FRONT_WING', { driverName: d.name, lap: curLapInt + 1 })
+          }
+        } else if (roll < 0.96) {
+          // Realistic F1 DNF (rain spin-out, kerb/barrier crash, or mechanical failure)
+          const dnfReason = slicksOnWet
+            ? 'spun out in wet conditions'
+            : Math.random() < 0.35
+              ? 'gearbox / mechanical failure'
+              : 'barrier collision after kerb snap'
+          d.status = 'DNF'
+          // Only ultra-rare extreme crashes cause injury (<2% of DNFs)
+          if (dnfReason.includes('barrier') && Math.random() < 0.02) {
+            d.injured = true
+            d.injuryNote = 'Precautionary medical check after high-G impact'
+          }
           addLog(
-            'INJURY',
-            `${d.name} BARRIER COLLISION — DRIVER INJURED (${d.injuryNote})`,
+            'DNF',
+            `${d.name} (${team.name}) DNF — ${dnfReason.toUpperCase()}`,
             curLapInt + 1,
-            'INJURY',
+            'DNF',
           )
-        } else if (severity < 0.9) {
-          d.injured = true
-          d.injuryNote = 'Heavy collision impact'
-          d.status = 'DSQ'
-          addLog(
-            'DSQ',
-            `${d.name} HEAVY CRASH & INJURY — DISQUALIFIED (DSQ)`,
-            curLapInt + 1,
-            'BLACK FLAG',
-          )
+          addCommentary('DNF', {
+            driverName: d.name,
+            teamName: team.name,
+            reason: dnfReason,
+            lap: curLapInt + 1,
+          })
+          if (!dnfReason.includes('mechanical') && Math.random() < 0.55) {
+            triggerSafetyCar(`${d.name} ${dnfReason}`, 1.8)
+          }
           continue
         } else {
-          d.status = 'DSQ'
-          addLog(
-            'DSQ',
-            `${d.name} DISQUALIFIED (DSQ) — TRACK LIMITS & UNSAFE RE-ENTRY`,
-            curLapInt + 1,
-            'STEWARDS',
-          )
-          continue
+          // F1 Rule Breach: Track limits warnings -> +5s penalty -> rare DSQ only on repeated breach
+          d.trackLimitWarnings = (d.trackLimitWarnings || 0) + 1
+          if (d.trackLimitWarnings < 3) {
+            addLog(
+              'RACE',
+              `${d.name} TRACK LIMITS WARNING (${d.trackLimitWarnings}/3)`,
+              curLapInt + 1,
+              'STEWARDS',
+            )
+          } else if (d.penaltySec < 10) {
+            d.penaltySec = (d.penaltySec || 0) + 5
+            addLog(
+              'RACE',
+              `${d.name} +5s TIME PENALTY — REPEATED TRACK LIMITS`,
+              curLapInt + 1,
+              'PENALTY',
+            )
+            addCommentary('PENALTY', {
+              driverName: d.name,
+              reason: 'exceeding track limits',
+              lap: curLapInt + 1,
+            })
+          } else {
+            // Very rare black flag DSQ only after ignoring repeated penalties
+            d.status = 'DSQ'
+            addLog(
+              'DSQ',
+              `${d.name} BLACK FLAG (DSQ) — IGNORED STEWARDS PENALTIES & UNSAFE RE-ENTRY`,
+              curLapInt + 1,
+              'BLACK FLAG',
+            )
+            addCommentary('DSQ', {
+              driverName: d.name,
+              reason: 'ignoring stewards penalties & unsafe re-entry',
+              lap: curLapInt + 1,
+            })
+            continue
+          }
         }
       }
 
-      // Injured drivers risk medical black-flag disqualification while limping on track
-      if (d.injured && d.status === 'INJURED' && Math.random() < 0.065 * dtSec) {
-        d.status = 'DSQ'
-        addLog(
-          'DSQ',
-          `${d.name} DISQUALIFIED (DSQ) — FIA MEDICAL DELEGATE BLACK FLAG`,
-          curLapInt + 1,
-          'BLACK FLAG',
-        )
-        continue
-      }
-
-      // Checkered flag check
+      // Checkered flag check (interpolate exact fractional crossing time for sub-frame precision!)
       if (d.progress >= totalLaps) {
+        const overshoot = d.progress - totalLaps
+        const fracStep = Math.max(0.0001, stepProgress)
+        const dtUsed = dtSec * Math.max(0, 1 - overshoot / fracStep)
         d.progress = totalLaps
         d.status = 'FINISHED'
-        d.finishedLapTime = raceState.elapsedSec
+        d.finishedLapTime = raceState.elapsedSec - dtSec + dtUsed
         if (prevLapInt < totalLaps) {
           const finCount = driverStates.value.filter((x) => x.status === 'FINISHED').length
           if (finCount === 1) {
@@ -843,6 +1787,25 @@ export function useF1Sim() {
               totalLaps,
               'FINISH',
             )
+            addCommentary('CHECKERED_FLAG', {
+              driverName: d.name,
+              teamName: team.name,
+              lap: totalLaps,
+            })
+          }
+        }
+      }
+    }
+
+    // Enforce strict NO-overtaking rule under Yellow Flag, Safety Car, or Red Flag
+    if (raceState.safetyCar || raceState.flagStatus !== 'GREEN') {
+      for (let i = 1; i < activeOrder.length; i++) {
+        const carAhead = activeOrder[i - 1]
+        const carBehind = activeOrder[i]
+        if (carAhead.status === 'RACING' && carBehind.status === 'RACING') {
+          const maxAllowed = Math.max(0, carAhead.progress - 0.0012)
+          if (carBehind.progress > maxAllowed) {
+            carBehind.progress = maxAllowed
           }
         }
       }
@@ -853,24 +1816,126 @@ export function useF1Sim() {
     const leaderProg = ranked[0]?.progress || 0
     const zoneName = track.zones?.[0] ? `DRS (${track.zones[0].activation})` : 'STRAIGHT'
 
+    // Advance Safety Car countdown by leader lap delta
+    if (raceState.safetyCar) {
+      const leaderDelta = Math.max(0, leaderProg - leaderPrevProg)
+      raceState.safetyCarLapsLeft = Math.max(0, raceState.safetyCarLapsLeft - leaderDelta)
+      if (raceState.safetyCarLapsLeft <= 0 || leaderProg >= totalLaps - 0.5) {
+        raceState.safetyCar = false
+        raceState.safetyCarLapsLeft = 0
+        raceState.safetyCarReason = ''
+        lastSafetyCarClearedSec = raceState.elapsedSec
+        if (raceState.flagStatus === 'YELLOW') {
+          raceState.flagStatus = 'GREEN'
+          raceState.flagReason = ''
+          raceState.flagTimerSec = 0
+        }
+        addLog(
+          'RACE',
+          'SAFETY CAR IN THIS LAP — GREEN FLAG RACING RESUMES',
+          Math.max(1, raceState.currentLap),
+          'GREEN',
+        )
+        addCommentary('SC_RESTART', { lap: Math.max(1, raceState.currentLap) })
+      }
+    }
+
+    const winnerFinishTime = ranked[0]?.status === 'FINISHED' ? ranked[0].finishedLapTime || 0 : null
+
+    // Full-race realistic F1 pack gap discipline (prevents 140s+ runaway gaps for P2..P22)
+    const maxP2GapSec = 14.0
+
     ranked.forEach((d, idx) => {
       const oldPos = d.position
       d.position = idx + 1
-      d.gapSec = idx === 0 ? 0 : Math.max(0, Math.round((leaderProg - d.progress) * 86 * 10) / 10)
+      if (idx === 0) {
+        d.gapSec = 0
+      } else if (d.status === 'FINISHED' && winnerFinishTime !== null) {
+        d.gapSec = Math.max(
+          0,
+          Math.round(((d.finishedLapTime - winnerFinishTime) * TIME_SCALE + (d.penaltySec || 0)) * 10) / 10,
+        )
+      } else {
+        const rawGap = Math.max(
+          0,
+          Math.round(((leaderProg - d.progress) * realLapSec + (d.penaltySec || 0)) * 10) / 10,
+        )
+        const maxGapForPosition = maxP2GapSec + (idx - 1) * 6.5 // P2 <= 14s, P5 <= 33.5s, P10 <= 66s
+        if (
+          ['RACING', 'INJURED', 'PIT'].includes(d.status) &&
+          !raceState.safetyCar &&
+          raceState.flagStatus === 'GREEN' &&
+          rawGap > maxGapForPosition
+        ) {
+          d.gapSec = maxGapForPosition
+          d.progress = Math.max(0, leaderProg - maxGapForPosition / realLapSec - (d.penaltySec || 0) / realLapSec)
+        } else {
+          d.gapSec = rawGap
+        }
+      }
       if (
+        !raceState.safetyCar &&
+        raceState.flagStatus === 'GREEN' &&
         raceState.currentLap >= 1 &&
         d.position < oldPos &&
-        d.status === 'RACING' &&
-        Math.random() < 0.28
+        d.status === 'RACING'
       ) {
         const passed = ranked[idx + 1]
-        if (passed && passed.status === 'RACING') {
-          addLog(
-            d.drsActive ? 'DRS' : 'RACE',
-            `${d.name} PASSED ${passed.name} FOR P${d.position}${d.drsActive ? ` [${zoneName}]` : ''}`,
-            raceState.currentLap,
-            d.drsActive ? 'DRS' : 'PASS',
-          )
+        if (passed && passed.status === 'RACING' && d.progress >= 0.22 && passed.progress >= 0.22) {
+          const pairKey = d.id < passed.id ? `${d.id}|${passed.id}` : `${passed.id}|${d.id}`
+          const lastSwapSec = pairPassCooldown.get(pairKey) ?? -99
+          const isSwitchback =
+            d.justOvertakenBy?.driverId === passed.id &&
+            !d.justOvertakenBy.switchedBack &&
+            raceState.elapsedSec - d.justOvertakenBy.atElapsedSec >= 2.2 &&
+            raceState.elapsedSec - d.justOvertakenBy.atElapsedSec <= 6.5
+          if (raceState.elapsedSec - lastSwapSec < 2.8 && !isSwitchback) {
+            // Suppress same-frame side-by-side flicker logging
+          } else if (isSwitchback) {
+            pairPassCooldown.set(pairKey, raceState.elapsedSec)
+            d.overtakeCommitUntilSec = raceState.elapsedSec + 1.8
+            d.justOvertakenBy = null
+            passed.justOvertakenBy = {
+              driverId: d.id,
+              driverName: d.name,
+              atElapsedSec: raceState.elapsedSec,
+              switchedBack: true,
+            }
+            addLog(
+              'RACE',
+              `${d.name} COUNTER-OVERTAKES ${passed.name} TO STEAL BACK P${d.position}`,
+              raceState.currentLap,
+              'SWITCHBACK',
+            )
+            addCommentary('COUNTER_OVERTAKE', {
+              driverName: d.name,
+              passedName: passed.name,
+              position: d.position,
+              lap: raceState.currentLap,
+            })
+          } else {
+            pairPassCooldown.set(pairKey, raceState.elapsedSec)
+            d.overtakeCommitUntilSec = raceState.elapsedSec + 1.8
+            passed.justOvertakenBy = {
+              driverId: d.id,
+              driverName: d.name,
+              atElapsedSec: raceState.elapsedSec,
+              switchedBack: false,
+            }
+            addLog(
+              d.drsActive ? 'DRS' : 'RACE',
+              `${d.name} [${d.style?.shortLabel || 'PACE'}] PASSED ${passed.name} FOR P${d.position}${d.drsActive ? ` [${zoneName}]` : ''}`,
+              raceState.currentLap,
+              d.drsActive ? 'DRS' : 'PASS',
+            )
+            addCommentary('OVERTAKE', {
+              driverName: d.name,
+              passedName: passed.name,
+              position: d.position,
+              drsActive: d.drsActive,
+              lap: raceState.currentLap,
+            })
+          }
         }
       }
     })
@@ -944,12 +2009,17 @@ export function useF1Sim() {
     activeRoundIndex.value = idx
     selectedTrackFolder.value = entry.trackFolder
     sessionType.value = entry.sprint ? 'SPRINT' : 'GP'
+    weekendState.completed = {}
+    weekendState.sprintGrid = null
+    weekendState.qualiGrid = null
+    weekendState.lastSessionReport = null
     setupGrid()
   }
 
   function setSessionType(type) {
     if (raceState.running) return
-    sessionType.value = type === 'SPRINT' ? 'SPRINT' : 'GP'
+    const allowSprint = Boolean(currentCalendarEntry.value?.sprint)
+    sessionType.value = type === 'SPRINT' && allowSprint ? 'SPRINT' : 'GP'
     setupGrid()
   }
 
@@ -1188,6 +2258,23 @@ export function useF1Sim() {
     const d = driverStates.value.find((x) => x.id === driverId)
     if (!d || !allowed.includes(key)) return
     d.ratings[key] = clampStat(val)
+    d.style = classifyDriverStyle(d.ratings, d.styleOverride || 'auto')
+  }
+
+  function setDriverStyleOverride(driverId, styleId) {
+    const d = driverStates.value.find((x) => x.id === driverId)
+    if (!d) return
+    const valid = ['auto', 'aggressive', 'defensive', 'pace'].includes(styleId) ? styleId : 'auto'
+    d.styleOverride = valid
+    d.style = classifyDriverStyle(d.ratings, valid)
+  }
+
+  function getDriverTelemetryPreview(driverId) {
+    const d = driverStates.value.find((x) => x.id === driverId)
+    if (!d) return null
+    const team = teamStates[d.teamId]
+    const profile = getCircuitProfile(currentTrack.value?.folder)
+    return generateStyleCornerTrace(d.ratings, team?.car || {}, profile, d.styleOverride || 'auto')
   }
 
   function updateDriverProfile(driverId, patch) {
@@ -1255,6 +2342,8 @@ export function useF1Sim() {
         d.number = snap.number
         d.nationality = snap.nationality
         d.ratings = { ...snap.ratings }
+        d.styleOverride = 'auto'
+        d.style = classifyDriverStyle(d.ratings, 'auto')
       }
     }
     if (!raceState.running) {
@@ -1290,10 +2379,15 @@ export function useF1Sim() {
   return {
     tracks,
     TIRES,
+    activeCircuitTires,
+    circuit3dModel,
     calendar,
     activeRoundIndex,
     currentCalendarEntry,
     calendarConfigured,
+    isSprintWeekend,
+    weekendSchedule,
+    weekendState,
     sessionType,
     activeLaps,
     selectedTrackFolder,
@@ -1301,16 +2395,22 @@ export function useF1Sim() {
     playerTeamId,
     playerTeam,
     playerDrivers,
+    autoPitStrategy,
+    toggleAutoPitStrategy,
     liveryAngle,
     simSpeed,
     teamStates,
     driverStates,
     sortedStandings,
+    raceLeader,
     constructorStandings,
     seasonDriverStandings,
     trackCarsOverlay,
     raceState,
     raceLog,
+    commentaryFeed,
+    F1_RULES_EXPLAINED,
+    runWeekendSession,
     setupGrid,
     startRace,
     pauseRace,
@@ -1326,15 +2426,27 @@ export function useF1Sim() {
     confirmCalendar,
     updateCarStat,
     updateDriverStat,
+    setDriverStyleOverride,
+    getDriverTelemetryPreview,
     updateDriverProfile,
     swapDriverSeat,
     resetLineupAndStats,
     setDriverTire,
+    setDriverErsMode,
     setDriverStrategyTires,
+    ERS_MODES,
+    GP_POINTS_TABLE,
+    SPRINT_POINTS_TABLE,
+    physicsEngine: 'cannon-es',
     cycleSpeed,
     setTeamDurability,
     repairEngine,
     healDriver,
+    triggerYellowFlag,
+    triggerRedFlag,
+    clearFlags,
+    triggerSafetyCar,
+    stepSimulation,
     calculateEffectiveEngine,
     expectedRaceEngineWear,
   }

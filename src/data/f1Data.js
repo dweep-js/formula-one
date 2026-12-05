@@ -1,5 +1,6 @@
 import { parseToon } from '../utils/toon.js'
 import { TRACK_ROUTES } from './trackRoutes.js'
+import { getTrackElevationAt } from './regionalBackdrops.js'
 
 const trackToons = import.meta.glob('../Tracks/*/*.toon', { query: '?raw', eager: true, import: 'default' })
 const trackPngs = import.meta.glob('../Tracks/*/*.png', { eager: true, import: 'default' })
@@ -65,9 +66,9 @@ export const TIRES = {
     code: 'S',
     color: '#f38ba8',
     image: getTireUrl('soft'),
-    dryGrip: 1.07,
-    wetGrip: 0.34,
-    wearPerLap: 3.9,
+    dryGrip: 1.028,
+    wetGrip: 0.36,
+    wearPerLap: 3.4,
     condition: 'Dry',
   },
   medium: {
@@ -76,9 +77,9 @@ export const TIRES = {
     code: 'M',
     color: '#f9e2af',
     image: getTireUrl('medium'),
-    dryGrip: 1.01,
-    wetGrip: 0.38,
-    wearPerLap: 2.35,
+    dryGrip: 1.006,
+    wetGrip: 0.4,
+    wearPerLap: 2.05,
     condition: 'Dry',
   },
   hard: {
@@ -87,9 +88,9 @@ export const TIRES = {
     code: 'H',
     color: '#cdd6f4',
     image: getTireUrl('hard'),
-    dryGrip: 0.96,
-    wetGrip: 0.41,
-    wearPerLap: 1.45,
+    dryGrip: 0.986,
+    wetGrip: 0.43,
+    wearPerLap: 1.28,
     condition: 'Dry',
   },
   intermediate: {
@@ -185,6 +186,37 @@ export function loadTeamsAndDrivers() {
     if (driverFolder === 'Cars') continue
     const data = parseToon(raw)
     const imgUrl = driverPngs[`../Teams/${teamFolder}/${driverFolder}/${data.image}`] || ''
+    const rawRatings = data.ratings || {}
+    const pace = Number(rawRatings.pace ?? 82)
+    const qual = Number(rawRatings.qualifying_pace ?? pace)
+    const racecraft = Number(rawRatings.racecraft ?? 82)
+    const awareness = Number(rawRatings.awareness ?? 82)
+    const experience = Number(rawRatings.experience ?? 80)
+    const aggression = Number(rawRatings.aggression ?? 82)
+    const defense = Number(rawRatings.defense ?? 82)
+    const clampR = (v) => Math.max(1, Math.min(100, Math.round(v)))
+
+    const ratings = {
+      ...rawRatings,
+      pace,
+      qualifying_pace: qual,
+      racecraft,
+      awareness,
+      experience,
+      aggression,
+      defense,
+      late_braking: Number(
+        rawRatings.late_braking ?? clampR(aggression * 0.45 + racecraft * 0.35 + pace * 0.2),
+      ),
+      corner_entry: Number(
+        rawRatings.corner_entry ?? clampR(qual * 0.4 + aggression * 0.35 + pace * 0.25),
+      ),
+      tire_mgmt: Number(
+        rawRatings.tire_mgmt ?? clampR(awareness * 0.4 + experience * 0.35 + defense * 0.25),
+      ),
+      overall: Number(rawRatings.overall ?? clampR((pace + qual + racecraft + awareness) / 4)),
+    }
+
     driversByKey[`${teamFolder}/${driverFolder}`] = {
       folder: driverFolder,
       teamFolder,
@@ -194,7 +226,7 @@ export function loadTeamsAndDrivers() {
       team: data.team,
       seat: Number(data.seat || 1),
       image: imgUrl,
-      ratings: data.ratings || {},
+      ratings,
     }
   }
 
@@ -376,8 +408,67 @@ export function buildCircuitGeometry(route, track = null) {
     }
   }
   const tf = getRouteTransform(route)
-  const pts = route.map((p) => projectPoint(p, tf))
+  const basePts = route.map((p) => projectPoint(p, tf))
+  const groundPathD = catmullRomClosedPath(basePts)
+  const pts = basePts.map((p, idx) => {
+    const ev = getTrackElevationAt(track?.folder, idx / basePts.length)
+    return [p[0], p[1] + ev.liftY, ev, p[1]]
+  })
   const pathD = catmullRomClosedPath(pts)
+
+  // Multi-level 3D elevated track ribbon segments + viaduct support pillars
+  const segCount = Math.max(48, basePts.length * 2)
+  const elevSamples = []
+  for (let s = 0; s < segCount; s++) {
+    const frac = s / segCount
+    const exactIdx = frac * basePts.length
+    const i0 = Math.floor(exactIdx) % basePts.length
+    const i1 = (i0 + 1) % basePts.length
+    const t = exactIdx - Math.floor(exactIdx)
+    const x = basePts[i0][0] + (basePts[i1][0] - basePts[i0][0]) * t
+    const baseY = basePts[i0][1] + (basePts[i1][1] - basePts[i0][1]) * t
+    const ev = getTrackElevationAt(track?.folder, frac)
+    elevSamples.push({ x, baseY, y: baseY + ev.liftY, ...ev })
+  }
+  const elevSegments = elevSamples.map((cur, idx) => {
+    const nxt = elevSamples[(idx + 1) % elevSamples.length]
+    const avgZ = (cur.normZ + nxt.normZ) * 0.5
+    return {
+      d: `M ${cur.x.toFixed(2)},${cur.y.toFixed(2)} L ${nxt.x.toFixed(2)},${nxt.y.toFixed(2)}`,
+      shadowD: `M ${cur.x.toFixed(2)},${(cur.baseY + 2.8).toFixed(2)} L ${nxt.x.toFixed(2)},${(nxt.baseY + 2.8).toFixed(2)}`,
+      normZ: avgZ,
+      elevM: Math.round((cur.elevM + nxt.elevM) * 0.5),
+      tierColor: cur.tierColor,
+    }
+  })
+  const elevPillars = elevSamples
+    .filter((pt, idx) => idx % 3 === 0 && pt.normZ >= 0.42)
+    .map((pt) => ({
+      x: pt.x,
+      yTop: pt.y + 1.2,
+      yBase: pt.baseY + 2.7,
+      tierColor: pt.tierColor,
+    }))
+  const elevSides = elevSamples.flatMap((cur, idx) => {
+    const nxt = elevSamples[(idx + 1) % elevSamples.length]
+    const lift = cur.y - cur.baseY
+    if (lift < 0.5) return []
+    const dx = nxt.x - cur.x
+    const dy = nxt.y - cur.y
+    const mag = Math.hypot(dx, dy) || 1
+    const nx = (-dy / mag) * 2.2
+    const wall = (sign) => {
+      const ox = nx * sign
+      return `M ${(cur.x + ox).toFixed(2)},${cur.y.toFixed(2)} L ${(nxt.x + ox).toFixed(2)},${nxt.y.toFixed(2)} L ${(nxt.x + ox).toFixed(2)},${nxt.baseY.toFixed(2)} L ${(cur.x + ox).toFixed(2)},${cur.baseY.toFixed(2)} Z`
+    }
+    return [
+      { d: wall(1), tierColor: cur.tierColor, opacity: 0.34 },
+      { d: wall(-1), tierColor: cur.tierColor, opacity: 0.22 },
+    ]
+  })
+  const sortedByHeight = [...elevSamples].sort((a, b) => b.normZ - a.normZ)
+  const highPoint = sortedByHeight[0] || null
+  const lowPoint = sortedByHeight[sortedByHeight.length - 1] || null
 
   // Start/finish line
   const stLineInfo = getNormalOffset(pts, 0, 3.0)
@@ -459,9 +550,92 @@ export function buildCircuitGeometry(route, track = null) {
   const paddockPoints = paddockPts.join(' ')
   const grandstandPoints = grandstandPts.join(' ')
 
+  // Apex kerbs & corner gravel runoff traps from geometric curvature
+  const kerbSegments = []
+  const gravelTraps = []
+  const nPts = pts.length
+  const cornerCenters = []
+  for (let i = 0; i < nPts; i++) {
+    const a = pts[(i - 2 + nPts) % nPts]
+    const b = pts[i]
+    const c = pts[(i + 2) % nPts]
+    const v1x = b[0] - a[0]
+    const v1y = b[1] - a[1]
+    const v2x = c[0] - b[0]
+    const v2y = c[1] - b[1]
+    const m1 = Math.hypot(v1x, v1y) || 1
+    const m2 = Math.hypot(v2x, v2y) || 1
+    const dot = (v1x * v2x + v1y * v2y) / (m1 * m2)
+    if (dot < 0.78) {
+      const frac = i / nPts
+      const tooClose = cornerCenters.some((cf) => {
+        const d = Math.abs(cf.frac - frac)
+        return Math.min(d, 1 - d) < 0.09
+      })
+      if (!tooClose) {
+        const cross = v1x * v2y - v1y * v2x
+        cornerCenters.push({ frac, dot, sign: cross >= 0 ? -1 : 1 })
+      }
+    }
+  }
+  cornerCenters.sort((a, b) => a.dot - b.dot)
+  for (const corner of cornerCenters.slice(0, 5)) {
+    const kPts = []
+    const gPts = []
+    for (let s = -2; s <= 2; s++) {
+      const f = corner.frac + s * 0.012
+      const kInfo = getNormalOffset(pts, f, corner.sign * 2.15)
+      const gInfo = getNormalOffset(pts, f, corner.sign * 4.55)
+      kPts.push(`${kInfo.ox.toFixed(2)},${kInfo.oy.toFixed(2)}`)
+      gPts.push(`${gInfo.ox.toFixed(2)},${gInfo.oy.toFixed(2)}`)
+    }
+    kerbSegments.push(kPts.join(' '))
+    if (gravelTraps.length < 4) {
+      gravelTraps.push(gPts.join(' '))
+    }
+  }
+
+  // Trackside overhead gantry & straight perimeter F1 sponsor/venue banners
+  const bannerLabels = [
+    { text: (track?.country || 'GRAND PRIX').toUpperCase().slice(0, 12), color: '#f38ba8', bg: '#1e1622' },
+    { text: 'PIRELLI', color: '#f9e2af', bg: '#1c1816' },
+    { text: 'ARAMCO', color: '#a6e3a1', bg: '#15201b' },
+    { text: 'ROLEX', color: '#94e2d5', bg: '#13211e' },
+  ]
+  const straightWindows = findBestStraightWindows(pts, 4)
+  const trackBanners = straightWindows.slice(0, 4).map((frac, idx) => {
+    const side = idx % 2 === 0 ? -4.2 : 4.2
+    const pA = getNormalOffset(pts, frac - 0.025, side)
+    const pB = getNormalOffset(pts, frac + 0.025, side)
+    const cx = (pA.ox + pB.ox) / 2
+    const cy = (pA.oy + pB.oy) / 2
+    let angleDeg = (Math.atan2(pB.oy - pA.oy, pB.ox - pA.ox) * 180) / Math.PI
+    if (angleDeg > 90 || angleDeg < -90) angleDeg += 180
+    return {
+      ...bannerLabels[idx % bannerLabels.length],
+      cx,
+      cy,
+      angleDeg,
+    }
+  })
+
+  const startGantry = {
+    cx: stLineInfo.x,
+    cy: stLineInfo.y,
+    angleDeg: (Math.atan2(stLineInfo.ny, stLineInfo.nx) * 180) / Math.PI,
+    label: (track?.country || 'GP').toUpperCase().slice(0, 10),
+  }
+
   return {
     pathD,
+    groundPathD,
+    elevSegments,
+    elevPillars,
+    elevSides,
+    highPoint,
+    lowPoint,
     startLine,
+    startGantry,
     pitLanePoints,
     paddockPoints,
     grandstandPoints,
@@ -469,6 +643,9 @@ export function buildCircuitGeometry(route, track = null) {
     drsDetections,
     speedTrap,
     sectorMarkers,
+    kerbSegments,
+    gravelTraps,
+    trackBanners,
     pts,
     tf,
   }
