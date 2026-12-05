@@ -6,6 +6,8 @@ import { TIRE_THERMAL_WINDOWS } from './physics/f1PhysicsEngine.js'
 import { getRegionalBackdrop } from './data/regionalBackdrops.js'
 import { useF1Sim } from './composables/useF1Sim.js'
 
+const APP_VERSION = 'v1.2'
+
 const {
   tracks,
   TIRES,
@@ -606,6 +608,13 @@ watch(selectedTrackFolder, () => {
             <i class="tiny">menu_book</i>
             <span>Rules</span>
           </button>
+          <span
+            class="mono ctp-muted"
+            title="Application Version"
+            style="font-size: 0.72rem; padding: 0.16rem 0.45rem; border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; font-weight: 700;"
+          >
+            {{ APP_VERSION }}
+          </span>
         </div>
       </div>
     </header>
@@ -1842,6 +1851,13 @@ watch(selectedTrackFolder, () => {
         </div>
       </template>
     </main>
+
+    <footer
+      class="mono ctp-muted"
+      style="text-align: center; font-size: 0.72rem; padding: 0.55rem 1rem 0.9rem; opacity: 0.85;"
+    >
+      2027 Formula 1 Strategy &amp; Telemetry Simulator • Build {{ APP_VERSION }}
+    </footer>
 
     <!-- READ-ONLY VERTICAL-STACK INSPECTION MODALS -->
     <div v-if="inspectModal" class="ctp-modal-backdrop" @click.self="closeModal">

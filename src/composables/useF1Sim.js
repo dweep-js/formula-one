@@ -662,7 +662,7 @@ export function useF1Sim() {
       d.ersBattery = 100
       d.ersMode = 'balanced'
       d.manualErsOverride = false
-      d.weekendForm = (Math.random() - 0.5) * 0.014 // +/-0.7% setup & weekend form variance
+      d.weekendForm = (Math.random() - 0.5) * 0.009 // +/-0.45% setup & weekend form variance
       d.launchSkill = 1.0 - i * 0.006 + (Math.random() - 0.5) * 0.025
       d.rhythmOffset = (Math.random() - 0.5) * 0.014
       d.pitWearOffset = (Math.random() - 0.5) * 7 // natural undercut vs overcut pit window spread
