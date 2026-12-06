@@ -55,6 +55,26 @@ export const TEAM_ACCENTS = {
   cadillac: '#11111b',
 }
 
+const teamLogos = import.meta.glob('../assets/logos/*.png', { eager: true, import: 'default' })
+
+function getTeamLogo(fileName) {
+  return teamLogos[`../assets/logos/${fileName}`] || ''
+}
+
+export const TEAM_LOGOS = {
+  mercedes_amg_petronas: getTeamLogo('mercedes_amg_petronas.png'),
+  scuderia_ferrari: getTeamLogo('scuderia_ferrari.png'),
+  oracle_red_bull_racing: getTeamLogo('oracle_red_bull_racing.png'),
+  mclaren_mastercard: getTeamLogo('mclaren_mastercard.png'),
+  bwt_alpine: getTeamLogo('bwt_alpine.png'),
+  atlassian_williams: getTeamLogo('atlassian_williams.png'),
+  visa_cash_app_racing_bulls: getTeamLogo('visa_cash_app_racing_bulls.png'),
+  tgr_haas: getTeamLogo('tgr_haas.png'),
+  audi_revolut: getTeamLogo('audi_revolut.png'),
+  aston_martin_aramco: getTeamLogo('aston_martin_aramco.png'),
+  cadillac: getTeamLogo('cadillac.png'),
+}
+
 function getTireUrl(name) {
   return tirePngs[`../Tires/${name}.png`] || ''
 }

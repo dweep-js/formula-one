@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.3.1] - 2026-12-06
+
+### Added
+- **Team Logos in Grid Order**: Downloaded official team logo icons as transparent PNGs into `src/assets/logos/` and replaced the car images in the grid order with them (`src/data/f1Data.js`, `src/App.vue`).
+- **Enhanced Penalty Visibility**: Grid, time, front-wing, DSQ, DNF and injured penalties now render as high-visibility pulsing badges, and track-limit warnings show the `1/3` count before the +3s penalty (`src/App.vue`, `src/assets/catppuccin-mocha.css`).
+- **Grid Order Details**: Added driver position ordinals, driver numbers, team logo icons, and a leader-lap counter overlay (`src/App.vue`, `src/assets/catppuccin-mocha.css`).
+- **Material Symbols Font**: Loaded Material Symbols Outlined for the in-app icon set (`index.html`).
+
+### Fixed
+- Removed unused variables and imports flagged by ESLint (`src/App.vue`).
+
 ## [1.3] - 2026-12-06
 
 ### Added

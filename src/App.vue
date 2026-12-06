@@ -1,13 +1,13 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { TEAM_COLORS, TEAM_TEXT_COLORS, TIRE_LIST } from './data/f1Data.js'
+import { TEAM_COLORS, TEAM_TEXT_COLORS, TEAM_LOGOS } from './data/f1Data.js'
 import { buildProjected3DScene } from './data/circuit3d.js'
 import { TIRE_THERMAL_WINDOWS } from './physics/f1PhysicsEngine.js'
 import { getRegionalBackdrop } from './data/regionalBackdrops.js'
 import { useF1Sim } from './composables/useF1Sim.js'
 import GameSelect from './components/GameSelect.vue'
 
-const APP_VERSION = 'v1.3'
+const APP_VERSION = 'v1.3.1'
 
 const {
   tracks,
@@ -88,11 +88,6 @@ const CAMERA_MODES = [
   { id: 'chase', label: 'Chase 3.6×', zoomed: true, pitchDeg: 26, yawDeg: 0, camDist: 44, focalLen: 164, mobileCamDist: 38, mobileFocalLen: 305 },
 ]
 
-const RPM_LEDS = Array.from({ length: 12 }, (_, idx) => ({
-  idx,
-  color: idx < 4 ? 'green' : idx < 8 ? 'red' : 'blue',
-}))
-
 const regionalBg = computed(() => getRegionalBackdrop(currentTrack.value?.folder))
 
 // Tire wear gradient function for visual indicator
@@ -118,7 +113,6 @@ const activeCameraMode = computed(
 )
 const mapZoomed = computed(() => activeCameraMode.value.zoomed)
 const zoomFollowDriverId = ref(null)
-const camCenter = ref({ x: 80, y: 45 })
 const teamAngleMap = ref({})
 const liveryModalAngle = ref('right')
 const inspectModal = ref(null) // { type: 'driver' | 'team' | 'track' | 'tire', ... }
@@ -668,11 +662,6 @@ const raceFlagDisplay = computed(() => {
   }
 })
 
-function isRpmLedActive(ledIdx, rpm) {
-  const normalized = Math.max(0, Math.min(1, ((rpm || 4800) - 4200) / 8600))
-  return ledIdx < Math.round(normalized * 12)
-}
-
 const modalDriver = computed(() => {
   if (!inspectModal.value || !inspectModal.value.driverId) return null
   return driverStates.value.find((d) => d.id === inspectModal.value.driverId) || null
@@ -797,23 +786,6 @@ function getTeamDriversForEditor(teamId) {
   return driverStates.value
     .filter((d) => d.teamId === teamId)
     .sort((a, b) => (a.seat ?? 99) - (b.seat ?? 99))
-}
-
-function statusBadgeStyle(status) {
-  switch (status) {
-    case 'DSQ':
-      return { backgroundColor: '#f38ba8', color: '#11111b' }
-    case 'INJURED':
-      return { backgroundColor: '#fab387', color: '#11111b' }
-    case 'DNF':
-      return { backgroundColor: '#eba0ac', color: '#11111b' }
-    case 'PIT':
-      return { backgroundColor: '#f9e2af', color: '#11111b' }
-    case 'FINISHED':
-      return { backgroundColor: '#a6e3a1', color: '#11111b' }
-    default:
-      return null
-  }
 }
 
 function healthColor(val) {
@@ -2225,7 +2197,12 @@ watch(selectedTrackFolder, () => {
             </div>
           </div>
 
-          <div class="timing-aside">
+          <div class="timing-aside" style="position: relative;">
+            <div class="lap-counter-overlay">
+              <span class="lap-counter-pill" style="font-size: 0.68rem;">
+                LEADER LAP {{ raceState.currentLap }}/{{ activeLaps }}
+              </span>
+            </div>
             <div class="timing-aside-head">
               <strong class="f1-display" style="font-size: 0.84rem; color: var(--ctp-rosewater);">22 Grid Order</strong>
               <span class="ctp-muted" style="font-size: 0.7rem;">Click driver to spectate</span>
@@ -2242,6 +2219,9 @@ watch(selectedTrackFolder, () => {
                 @click="spectateDriver(d.id)"
               >
                 <div class="timing-item-left">
+                  <span class="position-badge mono" style="font-weight: 700; color: var(--ctp-rosewater); min-width: 2.2rem; text-align: right; margin-right: 0.5rem;">
+                    {{ ordinal(d.position) }}
+                  </span>
                   <span
                     class="team-tla-badge"
                     :class="{ seat2: d.seat === 2 }"
@@ -2255,21 +2235,29 @@ watch(selectedTrackFolder, () => {
                   >
                     {{ d.name.split(/\s+/).pop().slice(0, 3).toUpperCase() }}
                   </span>
-                  <span class="timing-driver-name">
+                  <img
+                    v-if="TEAM_LOGOS[d.teamId]"
+                    :src="TEAM_LOGOS[d.teamId]"
+                    :alt="d.team"
+                    class="team-logo-inline"
+                  />
+                  <span class="timing-driver-name" style="font-weight: 700; color: var(--ctp-text);">
                     {{ d.name }}
+                    <span class="driver-number" style="margin-left: 0.5rem; font-weight: 400; color: var(--ctp-subtext1); font-size: 0.85em;">#{{ d.number }}</span>
                   </span>
                 </div>
 
                 <div class="timing-item-right">
-                  <!-- Existing status and tire indicators -->
+                  <!-- Grid Penalty - Enhanced Visibility -->
                   <span
                     v-if="d.gridPenaltyApplied > 0 && !raceState.running && raceState.currentLap === 0"
-                    class="status-badge"
-                    style="background: #fab387; color: #11111b;"
+                    class="status-badge penalty-badge grid-penalty"
                     :title="`+${d.gridPenaltyApplied}-place Power Unit grid penalty applied`"
                   >
-                    +{{ d.gridPenaltyApplied }} GRID
+                    <i class="tiny" style="margin-right: 0.2rem;">warning</i>+{{ d.gridPenaltyApplied }} GRID
                   </span>
+
+                  <!-- Blue Flag Indicator -->
                   <span
                     class="timing-blue-dot"
                     :class="{ active: d.blueFlagActive && (d.status === 'RACING' || d.status === 'INJURED') }"
@@ -2279,30 +2267,58 @@ watch(selectedTrackFolder, () => {
                         : 'Track Clear'
                     "
                   />
+
+                  <!-- Front Wing Damage -->
                   <span
                     v-if="d.frontWingDamage && d.status !== 'DNF' && d.status !== 'DSQ'"
-                    class="status-badge"
-                    style="background: #fab387; color: #11111b;"
+                    class="status-badge penalty-badge wing-damage"
                     title="Front wing damaged — pit to replace nose cone"
                   >
-                    WING
+                    <i class="tiny" style="margin-right: 0.2rem;">build</i>WING
                   </span>
+
+                  <!-- Track Limits Warnings (1-3 before the +3s penalty) -->
+                  <span
+                    v-if="d.trackLimitWarnings > 0 && d.trackLimitWarnings <= 3 && d.status !== 'DSQ' && d.status !== 'DNF'"
+                    class="status-badge penalty-badge track-warning"
+                    :title="`Track limits warning ${d.trackLimitWarnings}/3 — 4th off-track is a +3s penalty`"
+                  >
+                    <i class="tiny" style="margin-right: 0.2rem;">warning</i>{{ d.trackLimitWarnings }}/3
+                  </span>
+
+                  <!-- Time Penalty - Enhanced Visibility -->
                   <span
                     v-if="d.penaltySec > 0 && d.status !== 'DSQ'"
-                    class="status-badge"
-                    style="background: #f9e2af; color: #11111b;"
+                    class="status-badge penalty-badge time-penalty"
                     title="Stewards time penalty"
                   >
-                    +{{ d.penaltySec }}s
+                    <i class="tiny" style="margin-right: 0.2rem;">timer</i>+{{ d.penaltySec }}s
+                  </span>
+
+                  <!-- Status Badges (DSQ, DNF, INJURED, etc.) -->
+                  <span
+                    v-if="d.status === 'DSQ'"
+                    class="status-badge penalty-badge status-flag dsq"
+                    title="Black Flag — Disqualified from session"
+                  >
+                    <i class="tiny" style="margin-right: 0.2rem;">flag</i>BLACK • DSQ
                   </span>
                   <span
-                    v-if="statusBadgeStyle(d.status)"
-                    class="status-badge"
-                    :style="statusBadgeStyle(d.status)"
-                    :title="d.status === 'DSQ' ? 'Black Flag — Disqualified from session' : d.status"
+                    v-else-if="d.status === 'DNF'"
+                    class="status-badge penalty-badge status-flag dnf"
+                    title="Did Not Finish"
                   >
-                    {{ d.status === 'DSQ' ? 'BLACK • DSQ' : d.status }}
+                    <i class="tiny" style="margin-right: 0.2rem;">error</i>DNF
                   </span>
+                  <span
+                    v-else-if="d.status === 'INJURED'"
+                    class="status-badge penalty-badge status-flag injured"
+                    title="Driver Injured"
+                  >
+                    <i class="tiny" style="margin-right: 0.2rem;">medical_services</i>INJURED
+                  </span>
+
+                  <!-- Gap Time -->
                   <span v-else class="timing-gap mono ctp-muted">
                     {{ d.position === 1 ? 'P1' : `+${d.gapSec.toFixed(1)}s` }}
                   </span>
@@ -2354,11 +2370,6 @@ watch(selectedTrackFolder, () => {
               <strong class="f1-display" style="color: var(--ctp-rosewater); font-size: 0.88rem;">
                 <i class="tiny" style="color: var(--ctp-red);">mic</i> Live Commentary (Crofty &amp; Guests)
               </strong>
-              <div class="row middle-align" style="gap: 0.35rem;">
-                <span class="lap-counter-pill" style="font-size: 0.68rem;">
-                  LEADER LAP {{ raceState.currentLap }}/{{ activeLaps }}
-                </span>
-              </div>
             </div>
 
             <div class="race-log-box">
