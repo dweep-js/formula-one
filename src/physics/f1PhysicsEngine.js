@@ -66,6 +66,23 @@ export function computeCircuitAeroTrim(profile = {}) {
   return Math.max(0.85, Math.min(1.16, 1.0 - dragBias))
 }
 
+/*
+ * DEFERRED FEATURE (kept in comments for later design):
+ * Wet-weather car equalization & Rain Master driver bonus:
+ * - Concept: In the wet, car stats equalize heavily (~85% toward 86 avg) so driver skill dominates.
+ * - Top 3-4 fastest car gate: Max Verstappen gets a +18 WET Rain Master boost ONLY when his
+ *   car is actually competitive (Top 3-4 fastest car on the grid by car.avg), giving >90% win /
+ *   ~100% Top-3 odds even from P22; outside Top 4 cars the extra overdrive is gated to 0.
+ *
+ * export const WET_WEATHER_BONUSES = {
+ *   max_verstappen: { bonus: 18, gripBonus: 0.112, paceBonus: 0.036, rainControl: 0.12, badge: '+18 WET', label: 'Rain Master' },
+ * }
+ * export function getDriverWetBonus(driverId = '') { ... }
+ * export function computeWetEqualizationFactor(trackWetness = 0) {
+ *   return trackWetness < 18 ? 0 : Math.max(0, Math.min(1, (trackWetness - 15) / 30))
+ * }
+ */
+
 /**
  * Computes how effectively a driver extracts the car's physical mechanical & aero limit.
  * Elite GOAT-tier ratings (pace, racecraft, late_braking, overall 95+) extract ~101.8%
@@ -90,7 +107,8 @@ export function computeDriverLimitExtraction(ratings = {}, trackWetness = 0) {
   // Centered around 86 -> 1.000; balanced extraction for multi-contender parity
   const dryExtraction = 1 + ((composite - 86) / 100) * 0.056
 
-  // Wet-weather mastery: rain artists (Verstappen, Hamilton, Alonso) find extra grip on wet lines
+  // Wet-weather mastery: baseline rain skill from racecraft/awareness/experience
+  // (To re-enable Top-4 gated Max bonus: multiply in wetFactor * wetBonus.gripBonus * (isTop4Car ? 1 : 0))
   const wetNorm = Math.max(0, Math.min(1, trackWetness / 100))
   const wetSkill = (racecraft * 0.4 + awareness * 0.35 + experience * 0.25 - 84) / 100
   const wetMastery = 1 + wetNorm * wetSkill * 0.22
@@ -161,10 +179,19 @@ export function computeAeroAndCornerLimit({
   frontWingDamage = false,
   gripMult = 1.0,
   tireWear = 0,
+  sub80Breakthrough = false,
 }) {
+  // DEFERRED WET EQUALIZATION NOTE:
+  // If re-enabled later, blend car.aero / car.chassis / effectiveEngine toward 86 by
+  // computeWetEqualizationFactor(trackWetness) * 0.85 and neutralize sub80ChassisScale toward 1.0.
   const aeroNorm = ((car.aero ?? 84) - 84) / 100
   const chassisNorm = ((car.chassis ?? 84) - 84) / 100
   const engineNorm = (effectiveEngine - 84) / 100
+  const carAvg = Number.isFinite(Number(car?.avg))
+    ? Number(car.avg)
+    : ((car?.aero ?? 84) + (car?.engine ?? 84) + (car?.chassis ?? 84)) / 3
+  const sub80ChassisScale =
+    carAvg < 80 ? (sub80Breakthrough ? 1.014 : 1 - (0.042 + (80 - carAvg) * 0.0024)) : 1.0
 
   // Base F1 coefficients scaled by circuit aero trim
   let clA = 3.5 * downforceTrim * (1 + aeroNorm * 0.075) * (frontWingDamage ? 0.84 : 1.0)
@@ -201,7 +228,7 @@ export function computeAeroAndCornerLimit({
   }
 
   // Effective mechanical + aero tire grip mu (chassis determines mechanical ceiling)
-  const baseMu = 1.5 * gripMult * tireWearGripMult * (1 + chassisNorm * 0.05)
+  const baseMu = 1.5 * gripMult * tireWearGripMult * (1 + chassisNorm * 0.05) * sub80ChassisScale
   const normalForceN = massKg * GRAVITY_MS2 + downforceN
   const maxLatAccel = Math.max(5.5, (baseMu * normalForceN) / massKg)
 
@@ -209,7 +236,7 @@ export function computeAeroAndCornerLimit({
   const cornerMaxMs = Math.sqrt(maxLatAccel * safeRadius)
 
   // Engine ICE power (W): ~700..750 kW
-  const icePowerW = 720_000 * (1 + engineNorm * 0.075)
+  const icePowerW = 720_000 * (1 + engineNorm * 0.075) * sub80ChassisScale
 
   return {
     clA,
@@ -287,6 +314,7 @@ export function stepF1VehiclePhysics({
   safetyCar = false,
   vsc = false,
   speedCapKmh = 375,
+  sub80Breakthrough = false,
   dtRaceSec = 0.25,
 }) {
   const totalDt = Math.max(0.01, Math.min(1.5, dtRaceSec))
@@ -330,6 +358,7 @@ export function stepF1VehiclePhysics({
       frontWingDamage,
       gripMult: effGrip,
       tireWear: tireWear,
+      sub80Breakthrough,
     })
 
     const vscScale = vsc ? 0.6 : 1.0

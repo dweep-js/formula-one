@@ -54,12 +54,21 @@ sectors[2]{sector,color,turns}:
 })
 
 describe('Engine durability trade-off', () => {
-  it('reduces engine power at high durability and keeps race wear within 15-20%', () => {
+  it('keeps optimal engine performance for 7-8 races while scaling race wear upward with durability', () => {
     const lowDurPower = calculateEffectiveEngine(94, 0, 100)
     const highDurPower = calculateEffectiveEngine(94, 100, 100)
     expect(highDurPower).toBeLessThan(lowDurPower)
-    expect(expectedRaceEngineWear(0)).toBe(20)
-    expect(expectedRaceEngineWear(100)).toBe(15)
+    expect(expectedRaceEngineWear(0)).toBe(8.5)
+    expect(expectedRaceEngineWear(100)).toBe(11.5)
+    expect(expectedRaceEngineWear(100)).toBeGreaterThan(expectedRaceEngineWear(0))
+    // After 7-8 races at default 50% durability (~10%/race -> ~20-30% health), power remains >=98.5% optimal
+    const after7RacesHealth = 100 - expectedRaceEngineWear(50) * 7
+    const after8RacesHealth = 100 - expectedRaceEngineWear(50) * 8
+    expect(after7RacesHealth).toBeGreaterThanOrEqual(20)
+    expect(after8RacesHealth).toBeGreaterThanOrEqual(20)
+    expect(calculateEffectiveEngine(94, 50, after8RacesHealth)).toBeGreaterThanOrEqual(
+      calculateEffectiveEngine(94, 50, 100) * 0.985,
+    )
   })
 })
 
@@ -805,5 +814,192 @@ describe('Driver Styles, Telemetry Curves & Safety Car Physics', () => {
     expect(sim.raceState.postponed).toBe(false)
     expect(sim.sortedStandings.value[0].seasonPoints).toBe(25)
     sim.pauseRace()
+  })
+
+  it('caps race DNFs to 4 or 5 per race and makes Top 8 rare for sub-80 rating cars', () => {
+    const sim = useF1Sim()
+    expect(sim.MIN_RACE_DNF_LIMIT).toBe(4)
+    expect(sim.MAX_RACE_DNF_LIMIT).toBe(5)
+    expect(sim.SUB_80_CAR_RATING_THRESHOLD).toBe(80)
+    expect(sim.SUB_80_CAR_TOP8_RARITY).toBeGreaterThan(0)
+    expect(sim.SUB_80_CAR_TOP8_RARITY).toBeLessThan(0.05)
+
+    // Verify per-race maxDnfs is 4 or 5 and never exceeded even under extreme PU wear / wet slicks
+    sim.startRace()
+    expect([4, 5]).toContain(sim.raceState.maxDnfs)
+    Object.values(sim.teamStates).forEach((t) => {
+      t.engineHealth = 1
+    })
+    sim.raceState.trackWetness = 85
+    sim.raceState.rainTarget = 85
+    sim.driverStates.value.forEach((d) => {
+      d.progress = 1.5
+      d.tire = 'soft'
+    })
+    for (let i = 0; i < 80; i++) {
+      sim.stepSimulation(0.25)
+    }
+    const dnfCount = sim.driverStates.value.filter((d) => d.status === 'DNF').length
+    expect(dnfCount).toBeLessThanOrEqual(sim.raceState.maxDnfs)
+    expect(dnfCount).toBeLessThanOrEqual(5)
+    sim.pauseRace()
+
+    // Under normal circumstances (no rare breakthrough), sub-80 cars do not qualify in Top 8
+    sim.setupGrid()
+    sim.driverStates.value.forEach((d) => {
+      d.sub80Breakthrough = false
+    })
+    const quali = sim.runWeekendSession('QUALI')
+    const sub80Ids = new Set(['audi_revolut', 'cadillac', 'tgr_haas', 'aston_martin_aramco'])
+    const nonRareTop8 = quali.classification.slice(0, 8).filter((row) => {
+      const drv = sim.driverStates.value.find((d) => d.id === row.driverId)
+      return sub80Ids.has(drv?.teamId) && !drv?.sub80Breakthrough
+    })
+    expect(nonRareTop8).toHaveLength(0)
+  })
+
+  it('supports calendar dropdowns, clickable stat edits, and fullscreen track mode with only commentator and grid order', async () => {
+    const wrapper = mount(App)
+
+    // Calendar settings use dropdowns for dates, circuits, and format
+    const editBtn = wrapper.findAll('button').find((b) => b.text().includes('Edit Ratings & Line-Up'))
+    await editBtn.trigger('click')
+
+    // Clickable slider stat number opens inline numeric input
+    const statBtn = wrapper.find('.stat-num-btn')
+    expect(statBtn.exists()).toBe(true)
+    await statBtn.trigger('click')
+    const statInput = wrapper.find('input.stat-num-input')
+    expect(statInput.exists()).toBe(true)
+    await statInput.setValue('88')
+    await statInput.trigger('keydown.enter')
+    expect(wrapper.find('input.stat-num-input').exists()).toBe(false)
+
+    const calBtn = wrapper.findAll('button').find((b) => b.text().includes('Calendar ('))
+    await calBtn.trigger('click')
+    expect(wrapper.findAll('.cal-rounds-list .cal-round-card').length).toBeGreaterThanOrEqual(1)
+    expect(wrapper.findAll('.game-select-trigger').length).toBeGreaterThanOrEqual(2)
+    const calDateBtn = wrapper.find('.cal-date-btn')
+    expect(calDateBtn.exists()).toBe(true)
+    await calDateBtn.trigger('click')
+    expect(wrapper.find('.cal-grid-days').exists()).toBe(true)
+    expect(wrapper.findAll('.cal-grid-days .cal-day-btn').length).toBeGreaterThanOrEqual(28)
+    await wrapper.find('.cal-grid-days .cal-day-btn').trigger('click')
+    await wrapper.find('dialog button[class*="primary"]').trigger('click')
+
+    // Start race and toggle fullscreen -> only track, Live Commentary, and 22 Grid Order visible
+    const startBtn = wrapper.findAll('button').find((b) => b.text().includes('Start Race'))
+    await startBtn.trigger('click')
+    const fsBtn = wrapper.find('.track-fullscreen-btn')
+    expect(fsBtn.exists()).toBe(true)
+    await fsBtn.trigger('click')
+
+    expect(wrapper.find('.f1-race-fullscreen-shell.is-fullscreen').exists()).toBe(true)
+    expect(wrapper.find('header.f1-header').exists()).toBe(false)
+    expect(wrapper.find('.f1-podium-grid').exists()).toBe(false)
+    expect(wrapper.find('.f1-pitwall-grid').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Live Commentary (Crofty & Guests)')
+    expect(wrapper.text()).toContain('22 Grid Order')
+    expect(wrapper.text()).not.toContain('Race Control Log')
+    wrapper.unmount()
+  })
+
+  it('enforces Yellow, Red, Green, Black, and Blue Flag rules including give-place-back and +5s/+10s backmarker penalties', () => {
+    const sim = useF1Sim()
+    sim.setupGrid()
+    sim.driverStates.value.forEach((d) => {
+      d.status = 'RACING'
+    })
+
+    // Yellow flag with sector + accidental overtake must give the place back
+    sim.triggerYellowFlag('Gravel on track', 5.0, { lapFrac: 0.45, hazardKind: 'gravel' })
+    expect(sim.raceState.flagStatus).toBe('YELLOW')
+    expect(sim.raceState.flagSector).toBe(2)
+    const p1 = sim.driverStates.value[0]
+    const p2 = sim.driverStates.value[1]
+    p1.progress = 2.45
+    p1.speedKmh = 95
+    p2.progress = 2.4496 // fast car right behind in the S2 Yellow Flag zone when Yellow falls
+    p2.speedKmh = 330
+    sim.stepSimulation(0.25)
+    expect(p2.progress).toBeLessThan(p1.progress)
+
+    // Green flag clears hazard
+    sim.clearFlags()
+    expect(sim.raceState.flagStatus).toBe('GREEN')
+
+    // Red flag pauses racing, stages Safety Car, forbids overtaking, and resumes via SC
+    sim.triggerRedFlag('Serious crash on track', 1.0, { lapFrac: 0.15, hazardKind: 'crash_on_track' })
+    expect(sim.raceState.flagStatus).toBe('RED')
+    sim.stepSimulation(0.2)
+    expect(p1.speedKmh).toBe(0)
+    sim.clearFlags()
+
+    // Black flag disqualifies driver
+    const targetBlack = sim.driverStates.value[2]
+    sim.issueBlackFlag(targetBlack, 'unsafe car violation', 3)
+    expect(targetBlack.status).toBe('DSQ')
+
+    // Blue flag: leading faster car approaching backbencher -> +5s ignore or +10s willful obstruction
+    sim.raceState.elapsedSec = 20
+    const leaderCar = sim.driverStates.value[0]
+    const lappedDef = sim.driverStates.value[20]
+    leaderCar.progress = 3.01
+    lappedDef.progress = 2.03
+    lappedDef.styleOverride = 'defensive'
+    lappedDef.style = { ...lappedDef.style, id: 'defensive' }
+    lappedDef.lateralOffset = leaderCar.lateralOffset
+    lappedDef.penaltySec = 0
+    for (let i = 0; i < 12; i++) {
+      lappedDef.progress = 2.025
+      leaderCar.progress = 3.01
+      lappedDef.lateralOffset = leaderCar.lateralOffset
+      sim.stepSimulation(0.25)
+    }
+    expect(lappedDef.penaltySec).toBeGreaterThanOrEqual(10)
+  })
+
+  it('enforces off-track warnings (3 -> +3s on 4th), +5s corner cutting, +10s brake-check crash penalty, and +15 grid penalty beyond 3 engines', () => {
+    const sim = useF1Sim()
+    sim.setupGrid()
+    sim.driverStates.value.forEach((d) => {
+      d.status = 'RACING'
+    })
+
+    // 1-3 minor off-track warnings -> 0s; 4th -> +3s
+    const dOff = sim.driverStates.value[0]
+    sim.issueOffTrackInfringement(dOff, { cornerCut: false, lapNum: 2 })
+    sim.issueOffTrackInfringement(dOff, { cornerCut: false, lapNum: 3 })
+    sim.issueOffTrackInfringement(dOff, { cornerCut: false, lapNum: 4 })
+    expect(dOff.trackLimitWarnings).toBe(3)
+    expect(dOff.penaltySec).toBe(0)
+    sim.issueOffTrackInfringement(dOff, { cornerCut: false, lapNum: 5 })
+    expect(dOff.penaltySec).toBe(3)
+
+    // Corner cutting -> +5s immediately
+    const dCut = sim.driverStates.value[1]
+    dCut.progress = 2.0
+    sim.issueOffTrackInfringement(dCut, { cornerCut: true, lapNum: 3 })
+    expect(dCut.penaltySec).toBe(5)
+
+    // Brake check mistake causing 3 cars to crash & retire -> +10s penalty + 3 DNFs + Red Flag
+    const faultCar = sim.driverStates.value[2]
+    const trailing = [sim.driverStates.value[3], sim.driverStates.value[4], sim.driverStates.value[5]]
+    const crashed = sim.triggerBrakeCheckMistake(faultCar, trailing, 6)
+    expect(crashed).toBe(3)
+    expect(faultCar.penaltySec).toBe(10)
+    expect(trailing.every((x) => x.status === 'DNF')).toBe(true)
+    expect(sim.raceState.flagStatus).toBe('RED')
+
+    // Extra engine beyond 3 per season -> +15 place grid penalty
+    sim.runWeekendSession('QUALI')
+    const poleCar = sim.sortedStandings.value[0]
+    const poleTeamId = poleCar.teamId
+    for (let pu = 2; pu <= 4; pu++) {
+      sim.teamStates[poleTeamId].engineHealth = 40
+      sim.repairEngine(poleTeamId, { driverId: poleCar.id })
+    }
+    const newGridPos = sim.driverStates.value.find((x) => x.id === poleCar.id).gridPos
+    expect(newGridPos).toBe(16)
   })
 })

@@ -1,4 +1,5 @@
 import { svgPathProperties } from 'svg-path-properties'
+// Deferred wet equalizer helpers can be re-imported from '../physics/f1PhysicsEngine.js' when revisited
 
 /**
  * Researched F1 circuit physical and telemetry reference profiles for all 28 tracks:
@@ -753,6 +754,7 @@ export function computeStyleTargetSpeedKmh({
   effectiveEngine = 85,
   style = null,
   styleOverride = 'auto',
+  sub80Breakthrough = false,
 }) {
   const st = style || classifyDriverStyle(ratings, styleOverride)
   const phase = arcSample.cornerPhase || 'STRAIGHT'
@@ -762,21 +764,34 @@ export function computeStyleTargetSpeedKmh({
   const qualNorm = ((ratings.qualifying_pace ?? 85) - 85) / 100
   const lateBrakeNorm = ((ratings.late_braking ?? 85) - 85) / 100
   const cornerEntryNorm = ((ratings.corner_entry ?? 85) - 85) / 100
+  const racecraftNorm = ((ratings.racecraft ?? 85) - 85) / 100
+  const overallNorm = ((ratings.overall ?? 85) - 85) / 100
 
+  /*
+   * DEFERRED WET WEATHER EQUALIZATION & BONUS (kept for future tuning):
+   * In wet conditions, car stats (aero, chassis, effectiveEngine) can be equalized ~85% toward 86
+   * and sub80PaceScale ~92% toward 1.0, while adding Top-4 car gated Max Verstappen wet pace bonus:
+   *   const wetFactor = computeWetEqualizationFactor(trackWetness)
+   *   const wetDriverBonusDelta = wetFactor * ((isTop4Car ? wetBonus.paceBonus : 0) + (racecraftNorm + overallNorm) * 0.008)
+   */
   const aeroNorm = ((car.aero ?? 80) - 80) / 100
   const chassisNorm = ((car.chassis ?? 80) - 80) / 100
   const engineNorm = (effectiveEngine - 80) / 100
+  const carAvg = Number.isFinite(Number(car.avg))
+    ? Number(car.avg)
+    : ((car.aero ?? 80) + (car.engine ?? 80) + (car.chassis ?? 80)) / 3
 
   // Car physics: realistic ~1.1-1.5% F1 constructor spread across grid
+  // Cars below 80 rating carry a backbencher aero/chassis deficit unless they hit their rare breakthrough roll
+  const sub80PaceScale =
+    carAvg < 80 ? (sub80Breakthrough ? 1.01 : 1 - (0.032 + (80 - carAvg) * 0.0016)) : 1.0
   const carMult =
-    1 +
-    engineNorm * (0.046 * (1 - cornerLoad * 0.5)) +
-    aeroNorm * (0.046 * (0.35 + cornerLoad * 0.45)) +
-    chassisNorm * (0.042 * cornerLoad)
+    (1 +
+      engineNorm * (0.046 * (1 - cornerLoad * 0.5)) +
+      aeroNorm * (0.046 * (0.35 + cornerLoad * 0.45)) +
+      chassisNorm * (0.042 * cornerLoad)) *
+    sub80PaceScale
 
-  // Driver skill spread: tight IRL tenths per lap without stacking individual sub-traits
-  const racecraftNorm = ((ratings.racecraft ?? 85) - 85) / 100
-  const overallNorm = ((ratings.overall ?? 85) - 85) / 100
   let phaseDelta =
     st.straightDelta + paceNorm * 0.036 + racecraftNorm * 0.014 + overallNorm * 0.014 + qualNorm * 0.01
   if (phase === 'BRAKING') {
@@ -890,11 +905,11 @@ export function computeDynamicPaceDegradation({
     tireMult = Math.max(0.55, 0.93 - ((clampedWear - 70) / 30) * 0.38)
   }
 
-  // 2. Engine / Power Unit health degradation
+  // 2. Engine / Power Unit health degradation (keeps >=99% optimal performance down to 20% health -> 7-8 races per PU)
   const clampedHealth = Math.max(0, Math.min(100, engineHealth))
   const healthLoss = 100 - clampedHealth
-  const deratePenalty = clampedHealth < 55 ? ((55 - clampedHealth) / 55) * 0.14 : 0
-  const engineMult = Math.max(0.62, 1 - healthLoss * 0.0022 - deratePenalty)
+  const deratePenalty = clampedHealth < 20 ? ((20 - clampedHealth) / 20) * 0.36 : 0
+  const engineMult = Math.max(0.62, 1 - healthLoss * 0.0001 - deratePenalty)
 
   // 3. Combined wear-down factor
   const wearMult = tireMult * engineMult

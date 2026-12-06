@@ -286,10 +286,10 @@ export function buildCircuit3DModel(track) {
     rawKR[i] = kappa < -0.04 ? Math.max(0.75, Math.min(TRACK_KERB_HALF_WIDTH_WORLD, 0.78 / -kappa)) : TRACK_KERB_HALF_WIDTH_WORLD
   }
 
-  const smWL = smoothScalarArray(rawWL, 2)
-  const smWR = smoothScalarArray(rawWR, 2)
-  const smKL = smoothScalarArray(rawKL, 2)
-  const smKR = smoothScalarArray(rawKR, 2)
+  const smWL = smoothScalarArray(rawWL, 3)
+  const smWR = smoothScalarArray(rawWR, 3)
+  const smKL = smoothScalarArray(rawKL, 3)
+  const smKR = smoothScalarArray(rawKR, 3)
   for (let i = 0; i < SAMPLE_COUNT; i++) {
     rawSamples[i].wL = Math.min(rawWL[i], smWL[i])
     rawSamples[i].wR = Math.min(rawWR[i], smWR[i])
@@ -357,12 +357,24 @@ export function buildCircuit3DModel(track) {
 
   // Pit lane bypass loop along start/finish straight at exact track height
   const pitPoints = []
-  const pitSteps = 16
+  const pitWallPoints = []
+  const pitSteps = 20
   for (let s = 0; s <= pitSteps; s++) {
-    const frac = (((-0.055 + (s / pitSteps) * 0.11) % 1) + 1) % 1
+    const frac = (((-0.065 + (s / pitSteps) * 0.13) % 1) + 1) % 1
     const edgeWeight = Math.sin((s / pitSteps) * Math.PI)
-    const pt = interpolateSampleArray(rawSamples, frac, 2.85 * edgeWeight)
+    const pt = interpolateSampleArray(rawSamples, frac, 3.05 * edgeWeight)
+    const wallPt = interpolateSampleArray(rawSamples, frac, 2.25 * edgeWeight)
     pitPoints.push({ wx: pt.wx, wy: pt.wy, wz: pt.wz + 0.04 })
+    pitWallPoints.push({ wx: wallPt.wx, wy: wallPt.wy, wz: wallPt.wz + 0.18 })
+  }
+
+  // Starting grid box coordinates behind s0
+  const gridBoxes = []
+  for (let g = 0; g < 10; g++) {
+    const frac = (((-0.004 - g * 0.0038) % 1) + 1) % 1
+    const lat = g % 2 === 0 ? 0.62 : -0.62
+    const gpt = interpolateSampleArray(rawSamples, frac, lat)
+    gridBoxes.push({ ...gpt, frac })
   }
 
   let highPoint = rawSamples[0]
@@ -383,6 +395,8 @@ export function buildCircuit3DModel(track) {
     samples: rawSamples,
     drsRanges,
     pitPoints,
+    pitWallPoints,
+    gridBoxes,
     highPoint,
     lowPoint,
     speedTrapSample,
@@ -484,7 +498,7 @@ export function buildProjected3DScene(
   model3d,
   cam,
   cars = [],
-  { isWet = false, atStart = false, safetyCar = null } = {},
+  { isWet = false, atStart = false, safetyCar = null, flagZone = null } = {},
 ) {
   const gridLines = []
   const gridStep = 10
@@ -521,7 +535,15 @@ export function buildProjected3DScene(
 
   const samples = model3d?.samples || []
   if (samples.length < 3) {
-    return { gridLines, groundShadowD: '', pitPointsStr: '', items: [], highPin: null, lowPin: null }
+    return {
+      gridLines,
+      groundShadowD: '',
+      pitPointsStr: '',
+      items: [],
+      highPin: null,
+      lowPin: null,
+      speedTrapPin: null,
+    }
   }
 
   const n = samples.length
@@ -536,7 +558,7 @@ export function buildProjected3DScene(
 
   for (let i = 0; i < n; i++) {
     const s = samples[i]
-    const botZ = Math.max(0, s.wz - 1.4)
+    const botZ = Math.max(0, s.wz - 1.45)
     projTopL.push(project3DPoint(s.wx + s.nx * s.wL, s.wy + s.ny * s.wL, s.wz, cam))
     projTopR.push(project3DPoint(s.wx - s.nx * s.wR, s.wy - s.ny * s.wR, s.wz, cam))
     projKerbL.push(project3DPoint(s.wx + s.nx * s.kL, s.wy + s.ny * s.kL, s.wz - 0.03, cam))
@@ -557,8 +579,8 @@ export function buildProjected3DScene(
   if (groundShadowD) groundShadowD += ' Z'
 
   const drawables = []
-  const asphaltLow = isWet ? '#152236' : '#1a1d2a'
-  const asphaltHigh = isWet ? '#1e3352' : '#262b3d'
+  const asphaltLow = isWet ? '#142642' : '#1d2233'
+  const asphaltHigh = isWet ? '#23416e' : '#313956'
 
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n
@@ -584,8 +606,8 @@ export function buildProjected3DScene(
 
     const segDepth = (cA.depth + cB.depth) * 0.5
 
-    // Viaduct support pillar every 5 segments when elevated above grid
-    if (i % 5 === 0 && sA.wz > 2.2) {
+    // Viaduct support pillar every 6 segments when elevated above grid
+    if (i % 6 === 0 && sA.wz > 2.2) {
       const topPil = project3DPoint(sA.wx, sA.wy, Math.max(0, sA.wz - 1.3), cam)
       const botPil = projGround[i]
       if (topPil.visible && botPil.visible) {
@@ -597,25 +619,48 @@ export function buildProjected3DScene(
           y1: topPil.sy.toFixed(2),
           x2: botPil.sx.toFixed(2),
           y2: botPil.sy.toFixed(2),
-          w: Math.max(0.35, 0.68 * topPil.scale).toFixed(2),
+          w: Math.max(0.36, 0.7 * topPil.scale).toFixed(2),
+          footRx: Math.max(0.7, 1.25 * botPil.scale).toFixed(2),
+          footRy: Math.max(0.3, 0.52 * botPil.scale).toFixed(2),
         })
       }
     }
 
     const leftLight = 0.55 + 0.45 * Math.max(-1, Math.min(1, sA.nx * 0.7 + sA.ny * 0.7))
     const rightLight = 0.55 + 0.45 * Math.max(-1, Math.min(1, -sA.nx * 0.7 - sA.ny * 0.7))
-    const leftWallColor = leftLight > 0.6 ? '#2a3045' : '#181b28'
-    const rightWallColor = rightLight > 0.6 ? '#262b3e' : '#141722'
+    const leftWallColor = leftLight > 0.6 ? '#37405c' : '#171b29'
+    const rightWallColor = rightLight > 0.6 ? '#2f3750' : '#131622'
 
+    const segFrac = i / n
+    let inYellowZone = false
+    if (flagZone?.status === 'YELLOW') {
+      if (Number.isFinite(flagZone.lapFrac)) {
+        const rawDiff = Math.abs(segFrac - (((flagZone.lapFrac % 1) + 1) % 1))
+        const wrappedDiff = Math.min(rawDiff, 1 - rawDiff)
+        inYellowZone = wrappedDiff <= 0.085
+      } else {
+        inYellowZone = true
+      }
+    }
     const roadFill = lerpHex(asphaltLow, asphaltHigh, (sA.normZ + sB.normZ) * 0.5)
-    const apexEdgeColor = sA.isCorner ? (i % 2 === 0 ? '#f38ba8' : '#dce0e8') : null
+    const apexEdgeColor = inYellowZone
+      ? '#f9e2af'
+      : flagZone?.status === 'RED'
+        ? '#f38ba8'
+        : sA.isCorner
+          ? i % 2 === 0
+            ? '#f38ba8'
+            : '#f5e0dc'
+          : null
 
-    // Bundle walls + kerb shoulder + asphalt + racing line into ONE depth-sorted segment
-    // so adjacent segments never z-fight or slice triangles across curves.
+    // Bundle walls + kerb shoulder + asphalt + apex kerb + DRS/center line into ONE depth-sorted segment
     drawables.push({
       kind: 'segment',
       key: `seg-${i}`,
       depth: segDepth,
+      isDrs: Boolean(sA.inDrs || sB.inDrs),
+      isYellowZone: inYellowZone,
+      isRedZone: flagZone?.status === 'RED',
       wallLPoints: `${klA.sx.toFixed(2)},${klA.sy.toFixed(2)} ${klB.sx.toFixed(2)},${klB.sy.toFixed(2)} ${wlB.sx.toFixed(2)},${wlB.sy.toFixed(2)} ${wlA.sx.toFixed(2)},${wlA.sy.toFixed(2)}`,
       wallRPoints: `${krA.sx.toFixed(2)},${krA.sy.toFixed(2)} ${krB.sx.toFixed(2)},${krB.sy.toFixed(2)} ${wrB.sx.toFixed(2)},${wrB.sy.toFixed(2)} ${wrA.sx.toFixed(2)},${wrA.sy.toFixed(2)}`,
       wallLFill: leftWallColor,
@@ -631,7 +676,7 @@ export function buildProjected3DScene(
               x2: klB.sx.toFixed(2),
               y2: klB.sy.toFixed(2),
               color: apexEdgeColor,
-              w: Math.max(0.28, 0.36 * cA.scale).toFixed(2),
+              w: Math.max(0.32, 0.42 * cA.scale).toFixed(2),
             }
           : {
               x1: krA.sx.toFixed(2),
@@ -639,7 +684,7 @@ export function buildProjected3DScene(
               x2: krB.sx.toFixed(2),
               y2: krB.sy.toFixed(2),
               color: apexEdgeColor,
-              w: Math.max(0.28, 0.36 * cA.scale).toFixed(2),
+              w: Math.max(0.32, 0.42 * cA.scale).toFixed(2),
             }
         : null,
       centerLine:
@@ -650,8 +695,8 @@ export function buildProjected3DScene(
               x2: cB.sx.toFixed(2),
               y2: cB.sy.toFixed(2),
               stroke: '#a6e3a1',
-              w: Math.max(0.35, 0.52 * cA.scale).toFixed(2),
-              opacity: 0.85,
+              w: Math.max(0.38, 0.56 * cA.scale).toFixed(2),
+              opacity: 0.9,
             }
           : i % 2 === 0
             ? {
@@ -667,16 +712,39 @@ export function buildProjected3DScene(
     })
   }
 
-  // Pit lane loop
+  // Pit lane loop + apex label
   const pitProj = (model3d.pitPoints || []).map((pt) => project3DPoint(pt.wx, pt.wy, pt.wz, cam)).filter((p) => p.visible)
   const pitPointsStr = pitProj.map((p) => `${p.sx.toFixed(2)},${p.sy.toFixed(2)}`).join(' ')
+  const pitMid = pitProj.length > 0 ? pitProj[Math.floor(pitProj.length * 0.5)] : null
+  const pitLabelPt = pitMid ? { x: pitMid.sx, y: pitMid.sy + 2.1 } : null
+
+  // Starting grid box tick marks
+  for (let g = 0; g < (model3d.gridBoxes || []).length; g++) {
+    const gb = model3d.gridBoxes[g]
+    const a = project3DPoint(gb.wx + gb.nx * 0.26, gb.wy + gb.ny * 0.26, gb.wz + 0.04, cam)
+    const b = project3DPoint(gb.wx - gb.nx * 0.26, gb.wy - gb.ny * 0.26, gb.wz + 0.04, cam)
+    if (a.visible && b.visible) {
+      drawables.push({
+        kind: 'line',
+        key: `grid-box-${g}`,
+        depth: (a.depth + b.depth) * 0.5 - 0.08,
+        x1: a.sx.toFixed(2),
+        y1: a.sy.toFixed(2),
+        x2: b.sx.toFixed(2),
+        y2: b.sy.toFixed(2),
+        stroke: 'rgba(245, 224, 220, 0.4)',
+        strokeWidth: Math.max(0.24, 0.34 * a.scale).toFixed(2),
+        opacity: 0.72,
+      })
+    }
+  }
 
   // Start/Finish 3D line + 3D overhead gantry
   const s0 = samples[0]
   const sfL = project3DPoint(s0.wx + s0.nx * s0.kL, s0.wy + s0.ny * s0.kL, s0.wz + 0.05, cam)
   const sfR = project3DPoint(s0.wx - s0.nx * s0.kR, s0.wy - s0.ny * s0.kR, s0.wz + 0.05, cam)
-  const gTopL = project3DPoint(s0.wx + s0.nx * s0.kL, s0.wy + s0.ny * s0.kL, s0.wz + 3.6, cam)
-  const gTopR = project3DPoint(s0.wx - s0.nx * s0.kR, s0.wy - s0.ny * s0.kR, s0.wz + 3.6, cam)
+  const gTopL = project3DPoint(s0.wx + s0.nx * s0.kL, s0.wy + s0.ny * s0.kL, s0.wz + 3.8, cam)
+  const gTopR = project3DPoint(s0.wx - s0.nx * s0.kR, s0.wy - s0.ny * s0.kR, s0.wz + 3.8, cam)
   if (sfL.visible && sfR.visible) {
     const sfDepth = (sfL.depth + sfR.depth) * 0.5 - 0.15
     drawables.push({
@@ -688,7 +756,7 @@ export function buildProjected3DScene(
       x2: sfR.sx.toFixed(2),
       y2: sfR.sy.toFixed(2),
       stroke: '#f5e0dc',
-      strokeWidth: Math.max(0.6, 0.9 * sfL.scale).toFixed(2),
+      strokeWidth: Math.max(0.65, 0.95 * sfL.scale).toFixed(2),
       opacity: 1,
     })
     if (gTopL.visible && gTopR.visible) {
@@ -708,15 +776,17 @@ export function buildProjected3DScene(
         cy: ((gTopL.sy + gTopR.sy) * 0.5).toFixed(2),
         angleDeg: ((Math.atan2(gTopR.sy - gTopL.sy, gTopR.sx - gTopL.sx) * 180) / Math.PI).toFixed(1),
         label: model3d.countryLabel,
-        scale: Math.max(0.65, Math.min(1.35, gTopL.scale)).toFixed(3),
+        scale: Math.max(0.65, Math.min(1.38, gTopL.scale)).toFixed(3),
       })
     }
   }
 
-  // Sector split lines
+  // Sector split lines + pins
+  const sectorPins = []
   for (const sec of model3d.sectorSamples || []) {
     const a = project3DPoint(sec.wx + sec.nx * TRACK_HALF_WIDTH_WORLD, sec.wy + sec.ny * TRACK_HALF_WIDTH_WORLD, sec.wz + 0.05, cam)
     const b = project3DPoint(sec.wx - sec.nx * TRACK_HALF_WIDTH_WORLD, sec.wy - sec.ny * TRACK_HALF_WIDTH_WORLD, sec.wz + 0.05, cam)
+    const pin = project3DPoint(sec.wx + sec.nx * (TRACK_HALF_WIDTH_WORLD + 2.1), sec.wy + sec.ny * (TRACK_HALF_WIDTH_WORLD + 2.1), sec.wz + 0.6, cam)
     if (a.visible && b.visible) {
       drawables.push({
         kind: 'line',
@@ -727,9 +797,12 @@ export function buildProjected3DScene(
         x2: b.sx.toFixed(2),
         y2: b.sy.toFixed(2),
         stroke: '#f9e2af',
-        strokeWidth: Math.max(0.35, 0.55 * a.scale).toFixed(2),
-        opacity: 0.72,
+        strokeWidth: Math.max(0.38, 0.58 * a.scale).toFixed(2),
+        opacity: 0.78,
       })
+    }
+    if (pin.visible) {
+      sectorPins.push({ label: sec.label, x: pin.sx, y: pin.sy })
     }
   }
 
@@ -789,13 +862,21 @@ export function buildProjected3DScene(
     const lp = project3DPoint(model3d.lowPoint.wx, model3d.lowPoint.wy, model3d.lowPoint.wz + 0.6, cam)
     if (lp.visible) lowPin = { x: lp.sx, y: lp.sy, elevM: model3d.lowPoint.elevM }
   }
+  let speedTrapPin = null
+  if (model3d.speedTrapSample) {
+    const stp = project3DPoint(model3d.speedTrapSample.wx, model3d.speedTrapSample.wy, model3d.speedTrapSample.wz + 0.9, cam)
+    if (stp.visible) speedTrapPin = { x: stp.sx, y: stp.sy }
+  }
 
   return {
     gridLines,
     groundShadowD,
     pitPointsStr,
+    pitLabelPt,
     items: drawables,
     highPin,
     lowPin,
+    speedTrapPin,
+    sectorPins,
   }
 }

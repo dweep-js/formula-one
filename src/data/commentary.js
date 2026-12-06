@@ -37,6 +37,14 @@ export const F1_RULES_EXPLAINED = [
     body: 'DRS is available to ALL drivers during Free Practice (FP1/FP2/FP3) and Qualifying (SQ/QUALI). In Sprint & Grand Prix races, DRS is disabled for the P1 race leader — they can only get DRS by dropping back to P2 and staying within 1.0s of the new leader.',
   },
   {
+    title: 'Track Limits, Corner Cutting & Penalties (+3s / +5s / +10s / +15 Grid)',
+    body: 'Minor off-track excursions receive 3 warnings before a +3s penalty on the 4th infringement. Cutting a corner incurs an immediate +5s penalty. Serious on-track mistakes at fault (such as brake-checking causing multi-car crashes) incur a +10s penalty. Replacing a Power Unit beyond the 3-engine season limit gives a +15-place grid penalty.',
+  },
+  {
+    title: 'FIA Race Flags: Green, Yellow, Red, Blue & Black',
+    body: 'GREEN FLAG: Hazard cleared, racing continues. YELLOW FLAG: Minor local hazard (gravel on track, collision/barrier debris, car retired off the side, or slow car ahead) — NO overtaking, and any accidental pass MUST be given back. RED FLAG: Serious crash ON track or car stopped/failed ON track — session paused with Safety Car staged and NO overtaking (give back any accidental pass). BLUE FLAG: Shown to backmarkers as faster/leading cars approach to lap them — +5s penalty for failing to yield, +10s penalty if willingly obstructing the faster car. BLACK FLAG: Immediate disqualification (DSQ) from the session.',
+  },
+  {
     title: 'Safety Car, VSC, Restarts & Extreme Rain',
     body: 'NO overtaking is permitted under Yellow Flags, VSC, Safety Car, or Red Flags. The Safety Car (an Aston Martin Vantage or Mercedes-AMG GT road car) exits the pit lane for ~2 laps: the leader must catch up and every car must stay within 10 F1 car lengths (~55m) or lose their position. Virtual Safety Car (VSC) slows cars to ~60% pace for gravel/multi-point debris. When the Safety Car pits, restarts allow big multi-place jumps (e.g. P4 to P1). Under torrential standing water unsafe even for Full Wets, the Safety Car deploys and the race may be concluded under Safety Car or postponed.',
   },
@@ -198,10 +206,19 @@ export function buildCommentaryLine(eventType, ctx = {}) {
     }
 
     case 'PENALTY': {
+      const pen = ctx.penaltySec || 5
       return {
         speaker: COMMENTATORS.karun,
         tone: 'warn',
-        text: `Stewards note: ${driverName} handed a +5s time penalty for ${reason || 'repeated track limits'}.`,
+        text: `Stewards verdict: ${driverName} handed a +${pen}s time penalty for ${reason || 'repeated track limits'}.`,
+      }
+    }
+
+    case 'GRID_PENALTY': {
+      return {
+        speaker: COMMENTATORS.crofty,
+        tone: 'warn',
+        text: `Grid penalty confirmed: ${driverName} takes a +${ctx.gridDrop || 15}-place grid drop for exceeding the 3-engine season limit!`,
       }
     }
 
@@ -257,7 +274,41 @@ export function buildCommentaryLine(eventType, ctx = {}) {
       return {
         speaker: COMMENTATORS.crofty,
         tone: 'warn',
-        text: `YELLOW FLAG OUT! ${reason ? `${reason} — ` : ''}Drivers must lift and NO overtaking is permitted until track is clear!`,
+        text: `YELLOW FLAG OUT${ctx.sector ? ` IN SECTOR ${ctx.sector}` : ''}! ${reason ? `${reason} — ` : ''}Drivers must lift, NO overtaking — any accidental pass MUST be given back!`,
+      }
+    }
+
+    case 'YELLOW_GIVE_BACK': {
+      return {
+        speaker: COMMENTATORS.karun,
+        tone: 'warn',
+        text: `No passing under the ${ctx.flagType || 'YELLOW'} flag! ${driverName} had to lift and give the place straight back to ${passedName}!`,
+      }
+    }
+
+    case 'GREEN_FLAG': {
+      return {
+        speaker: COMMENTATORS.crofty,
+        tone: 'hype',
+        text: `GREEN FLAG! The hazard at ${trackName} is cleared and the race goes back to full racing speed!`,
+      }
+    }
+
+    case 'BLUE_FLAG': {
+      return {
+        speaker: COMMENTATORS.brundle,
+        tone: 'info',
+        text: `Blue flags waving for ${driverName} — leading car ${passedName} is closing fast to put them a lap down.`,
+      }
+    }
+
+    case 'BLUE_FLAG_PENALTY': {
+      return {
+        speaker: COMMENTATORS.karun,
+        tone: 'warn',
+        text: ctx.obstructing
+          ? `STEWARDS PENALTY! +10 SECONDS for ${driverName} for WILLINGLY OBSTRUCTING ${passedName} under Blue Flags!`
+          : `Stewards penalty: +5 seconds for ${driverName} after ignoring Blue Flags and failing to let ${passedName} pass!`,
       }
     }
 
@@ -265,7 +316,7 @@ export function buildCommentaryLine(eventType, ctx = {}) {
       return {
         speaker: COMMENTATORS.crofty,
         tone: 'critical',
-        text: `RED FLAG! Session suspended on Lap ${lap} (${reason || 'incident on track'}) — all cars slow, NO overtaking allowed!`,
+        text: `RED FLAG! Serious incident ON TRACK on Lap ${lap} (${reason || 'accident/car stopped on track'}) — NO overtaking allowed, Safety Car readying at pit exit!`,
       }
     }
 
