@@ -587,7 +587,7 @@ describe('Driver Styles, Telemetry Curves & Safety Car Physics', () => {
 
     // Verify black 3D grid & true 3D polygon track rendering in DOM
     const wrapper = mount(App)
-    expect(wrapper.text()).toContain('v1.2')
+    expect(wrapper.text()).toContain('v1.3')
     expect(wrapper.text()).toContain('3.3%/L (~18L)')
     const raceBtn = wrapper.findAll('button').find((b) => b.text().includes('Race'))
     await raceBtn.trigger('click')

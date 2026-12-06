@@ -7,7 +7,7 @@ import { getRegionalBackdrop } from './data/regionalBackdrops.js'
 import { useF1Sim } from './composables/useF1Sim.js'
 import GameSelect from './components/GameSelect.vue'
 
-const APP_VERSION = 'v1.2'
+const APP_VERSION = 'v1.3'
 
 const {
   tracks,

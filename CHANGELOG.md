@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.3] - 2026-12-06
+
+### Added
+- **App Version Indicator**: Updated version badge and footer build label to `v1.3` (`src/App.vue`, `package.json`).
+- **Safety Car, VSC & Extreme Rain Rules**: Added physical Aston Martin / Mercedes Safety Car deployment from the pit lane, 10-car-length rule, Virtual Safety Car (~60% speed), Safety Car restarts, and extreme rain rules (`src/composables/useF1Sim.js`, `src/data/circuit3d.js`, `src/data/commentary.js`).
+- **Expanded Sporting & Flag Rules**: Enforced Yellow, Red, Green, Black, and Blue Flag rules (including give-place-back and +5s/+10s backmarker penalties), off-track warnings (3 warnings -> +3s on 4th), +5s corner cutting, +10s brake-check crash penalties, and +15 grid penalties beyond 3 engines (`src/composables/useF1Sim.js`).
+- **Material Calendar UI & Mobile Fullscreen Layout**: Added calendar dropdowns (`src/components/GameSelect.vue`), clickable stat edits, stable flag displays, and fullscreen track mode with commentator and grid order (`src/App.vue`, `src/assets/catppuccin-mocha.css`).
+
+### Improved
+- **Engine Durability & Race Balance**: Tuned optimal engine performance window across 7–8 races with durability-scaled wear, capped race DNFs to 4–5 per race, and tightened Top 8 probability for sub-80 rated cars (`src/composables/useF1Sim.js`, `src/physics/f1PhysicsEngine.js`).
+
 ## [1.2] - 2026-12-05
 
 ### Added
