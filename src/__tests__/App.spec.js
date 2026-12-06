@@ -188,17 +188,19 @@ describe('App', () => {
     await speedBtn.trigger('click')
     expect(speedBtn.text()).toContain('2×')
 
-    // Clicking the 3D track map or bottom-left angle pill cycles camera angles (no extra angle selector buttons)
+    // Clicking the 3D track map or bottom-left camera icon cycles camera angles without showing the current camera angle text
     expect(wrapper.find('svg.track-overlay-3d').attributes('viewBox')).toBe('0 0 160 90')
     const camCycleBtn = wrapper.find('.track-hud-bar .cam-cycle-btn')
     expect(camCycleBtn.exists()).toBe(true)
-    expect(camCycleBtn.text()).toContain('3D TV')
+    expect(camCycleBtn.text()).not.toContain('3D TV')
+    expect(camCycleBtn.text()).not.toContain('Overhead')
     expect(wrapper.findAll('.track-hud-bar button')).toHaveLength(2) // cam-cycle-btn + Track info button only
     await camCycleBtn.trigger('click')
     expect(wrapper.find('.track-stage.zoomed').exists()).toBe(true)
-    expect(camCycleBtn.text()).toContain('Heli 2.4×')
+    expect(camCycleBtn.text()).not.toContain('Heli')
     await camCycleBtn.trigger('click')
     expect(wrapper.find('.track-stage.cam-chase').exists()).toBe(true)
+    expect(camCycleBtn.text()).not.toContain('Chase')
     await camCycleBtn.trigger('click')
     expect(wrapper.find('.track-stage.cam-topdown').exists()).toBe(true)
     await camCycleBtn.trigger('click')
@@ -898,10 +900,37 @@ describe('Driver Styles, Telemetry Curves & Safety Car Physics', () => {
     expect(wrapper.find('header.f1-header').exists()).toBe(false)
     expect(wrapper.find('.f1-podium-grid').exists()).toBe(false)
     expect(wrapper.find('.f1-pitwall-grid').exists()).toBe(false)
+    expect(wrapper.find('.track-hud-bar').text()).not.toContain('Track')
+    expect(wrapper.findAll('.track-hud-bar button')).toHaveLength(1) // only cam-cycle-btn; Track info button removed in fullscreen
     expect(wrapper.text()).toContain('Live Commentary (Crofty & Guests)')
     expect(wrapper.text()).toContain('22 Grid Order')
     expect(wrapper.text()).not.toContain('Race Control Log')
     wrapper.unmount()
+
+    // Mobile viewports zoom the 3D track much closer instead of showing the entire track
+    const origInnerWidth = window.innerWidth
+    try {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 390 })
+      window.dispatchEvent(new Event('resize'))
+      const mobileWrapper = mount(App)
+      const mStartBtn = mobileWrapper.findAll('button').find((b) => b.text().includes('Start Race'))
+      await mStartBtn.trigger('click')
+      const mobileFirstSeg = mobileWrapper.find('svg.track-overlay-3d polygon')
+      const pts = (mobileFirstSeg.attributes('points') || '')
+        .trim()
+        .split(/\s+/)
+        .map((p) => p.split(',').map(Number))
+      const segSpan =
+        pts.length >= 2
+          ? Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1])
+          : 0
+      // On 390px mobile, zoomed broadcast projection makes road width ~16 SVG units (vs ~3.6 on desktop)
+      expect(segSpan).toBeGreaterThan(8)
+      mobileWrapper.unmount()
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: origInnerWidth })
+      window.dispatchEvent(new Event('resize'))
+    }
   })
 
   it('enforces Yellow, Red, Green, Black, and Blue Flag rules including give-place-back and +5s/+10s backmarker penalties', () => {

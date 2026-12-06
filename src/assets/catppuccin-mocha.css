@@ -121,21 +121,26 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-  .track-stage {
-    aspect-ratio: 16 / 9;
-    width: 100%;
-    max-width: 100vw;
-    min-height: 300px;
-    overflow: hidden;
-    background: var(--ctp-crust);
-    border-radius: 12px;
-    box-shadow: 0 4px 16px rgba(0,0,0,0.3);
-  }
-  .track-stage svg {
-    width: 100%;
-    height: 100%;
-    display: block;
-  }
+.track-stage {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  max-width: 100vw;
+  min-height: 300px;
+  overflow: hidden;
+  background: #06070c;
+  border: 1px solid #262938;
+  border-top: 2px solid var(--ctp-red);
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  isolation: isolate;
+}
+.track-stage svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
 .track-stage.wet {
   box-shadow: inset 0 0 36px rgba(137, 180, 250, 0.22);
   border-color: var(--ctp-blue);
@@ -179,7 +184,7 @@ body {
   position: absolute;
   top: 0.48rem;
   left: 0.6rem;
-  right: 0.6rem;
+  right: 2.85rem;
   z-index: 5;
   display: flex;
   align-items: center;
@@ -761,16 +766,18 @@ button.tire-wheel-btn.active,
 
 .spectate-telemetry {
   position: absolute;
-  left: 0.55rem;
-  bottom: 0.55rem;
-  z-index: 3;
+  top: 2.85rem;
+  right: 0.6rem;
+  z-index: 6;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 0.38rem;
+  max-width: calc(100% - 1.2rem);
   padding: 0.28rem 0.5rem;
   border-radius: 3px;
-  background: rgba(17, 17, 27, 0.8);
+  background: rgba(17, 17, 27, 0.85);
   border: 1px solid var(--ctp-surface1);
   color: var(--ctp-subtext0);
   font-size: 0.68rem;
@@ -1420,6 +1427,13 @@ button.tire-wheel-btn.active,
   min-height: 0;
 }
 
+.f1-race-fullscreen-shell.is-fullscreen .spectate-telemetry,
+.f1-race-fullscreen-shell:fullscreen .spectate-telemetry {
+  top: 0.45rem;
+  right: 2.85rem;
+  max-width: calc(100% - 3.3rem);
+}
+
 .f1-race-fullscreen-shell.is-fullscreen .timing-aside,
 .f1-race-fullscreen-shell:fullscreen .timing-aside {
   height: 100%;
@@ -1748,6 +1762,13 @@ dialog.ctp-dialog::backdrop {
     flex-shrink: 0;
   }
 
+  .f1-race-fullscreen-shell.is-fullscreen .spectate-telemetry,
+  .f1-race-fullscreen-shell:fullscreen .spectate-telemetry {
+    top: 0.4rem;
+    right: 2.65rem;
+    max-width: calc(100% - 3.05rem);
+  }
+
   .f1-race-fullscreen-shell.is-fullscreen .timing-aside,
   .f1-race-fullscreen-shell:fullscreen .timing-aside {
     flex: 1 1 0;
@@ -1897,6 +1918,15 @@ dialog.ctp-dialog::backdrop {
     right: 0.4rem;
   }
 
+  .spectate-telemetry {
+    top: 2.45rem;
+    right: 0.4rem;
+    max-width: calc(100% - 0.8rem);
+    font-size: 0.62rem;
+    gap: 0.28rem;
+    padding: 0.22rem 0.4rem;
+  }
+
   .f1-team-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1947,13 +1977,7 @@ dialog.ctp-dialog::backdrop {
   }
 
   .cam-cycle-btn {
-    max-width: 118px;
-  }
-
-  .cam-cycle-btn span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    min-width: 28px;
   }
 
   .race-flag-pill {

@@ -812,7 +812,7 @@ export function buildProjected3DScene(
     const proj = project3DPoint(pt.wx, pt.wy, pt.wz + 0.35, cam)
     const shadow = project3DPoint(pt.wx, pt.wy, pt.wz + 0.03, cam)
     if (!proj.visible) continue
-    const carScale = Math.max(0.68, Math.min(1.55, proj.scale * 0.96))
+    const carScale = Math.max(0.68, Math.min(2.35, proj.scale * 0.96))
     drawables.push({
       kind: 'car',
       key: `car-${car.id}`,
@@ -833,7 +833,7 @@ export function buildProjected3DScene(
     const proj = project3DPoint(pt.wx, pt.wy, pt.wz + 0.38, cam)
     const shadow = project3DPoint(pt.wx, pt.wy, pt.wz + 0.03, cam)
     if (proj.visible) {
-      const scScale = Math.max(0.72, Math.min(1.62, proj.scale * 1.02))
+      const scScale = Math.max(0.72, Math.min(2.45, proj.scale * 1.02))
       drawables.push({
         kind: 'safetyCar',
         key: 'safety-car-road',

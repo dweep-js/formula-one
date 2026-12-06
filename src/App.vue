@@ -81,11 +81,11 @@ const {
 const ANGLES = ['right', 'front', 'left', 'top']
 
 const CAMERA_MODES = [
-  { id: 'broadcast', label: '3D TV', zoomed: false, pitchDeg: 40, yawDeg: -16, camDist: 146, focalLen: 152 },
-  { id: 'topdown', label: 'Overhead', zoomed: false, pitchDeg: 86, yawDeg: 0, camDist: 154, focalLen: 162 },
-  { id: 'trackside', label: 'Trackside', zoomed: false, pitchDeg: 24, yawDeg: -28, camDist: 138, focalLen: 156 },
-  { id: 'heli', label: 'Heli 2.4×', zoomed: true, pitchDeg: 44, yawDeg: -14, camDist: 68, focalLen: 158 },
-  { id: 'chase', label: 'Chase 3.6×', zoomed: true, pitchDeg: 26, yawDeg: 0, camDist: 44, focalLen: 164 },
+  { id: 'broadcast', label: '3D TV', zoomed: false, pitchDeg: 40, yawDeg: -16, camDist: 146, focalLen: 152, mobileCamDist: 58, mobileFocalLen: 265 },
+  { id: 'topdown', label: 'Overhead', zoomed: false, pitchDeg: 86, yawDeg: 0, camDist: 154, focalLen: 162, mobileCamDist: 68, mobileFocalLen: 265 },
+  { id: 'trackside', label: 'Trackside', zoomed: false, pitchDeg: 24, yawDeg: -28, camDist: 138, focalLen: 156, mobileCamDist: 54, mobileFocalLen: 270 },
+  { id: 'heli', label: 'Heli 2.4×', zoomed: true, pitchDeg: 44, yawDeg: -14, camDist: 68, focalLen: 158, mobileCamDist: 46, mobileFocalLen: 280 },
+  { id: 'chase', label: 'Chase 3.6×', zoomed: true, pitchDeg: 26, yawDeg: 0, camDist: 44, focalLen: 164, mobileCamDist: 38, mobileFocalLen: 305 },
 ]
 
 const RPM_LEDS = Array.from({ length: 12 }, (_, idx) => ({
@@ -130,6 +130,7 @@ const editingStatKey = ref(null)
 const editingStatVal = ref('')
 const isTrackFullscreen = ref(false)
 const trackFullscreenShell = ref(null)
+const isMobileViewport = ref(typeof window !== 'undefined' ? window.innerWidth <= 896 : false)
 
 const MONTH_NAMES = [
   'January',
@@ -428,14 +429,21 @@ function handleGlobalKeydown(e) {
   }
 }
 
+function handleViewportResize() {
+  isMobileViewport.value = window.innerWidth <= 896
+}
+
 onMounted(() => {
+  handleViewportResize()
   document.addEventListener('fullscreenchange', handleFullscreenChange)
   window.addEventListener('keydown', handleGlobalKeydown)
+  window.addEventListener('resize', handleViewportResize)
 })
 
 onUnmounted(() => {
   document.removeEventListener('fullscreenchange', handleFullscreenChange)
   window.removeEventListener('keydown', handleGlobalKeydown)
+  window.removeEventListener('resize', handleViewportResize)
 })
 
 const DRY_TIRES = computed(() =>
@@ -527,10 +535,10 @@ const cam3dTarget = ref({ x: 0, y: 0, z: 3.5 })
 const cam3dYawRad = ref((-16 * Math.PI) / 180)
 
 watch(
-  [zoomedTargetCar, mapZoomed, cameraModeId, zoomFollowDriverId],
-  ([car, zoomed, modeId, followId]) => {
+  [zoomedTargetCar, mapZoomed, cameraModeId, zoomFollowDriverId, isMobileViewport],
+  ([car, zoomed, modeId, followId, mobile]) => {
     const mode = CAMERA_MODES.find((c) => c.id === modeId) || CAMERA_MODES[0]
-    const following = zoomed || !!followId
+    const following = zoomed || !!followId || mobile
     if (!car || !following) {
       const targetY = modeId === 'topdown' ? 0 : -1.5
       const targetZ = modeId === 'trackside' ? 5.2 : 3.6
@@ -571,10 +579,11 @@ watch(
 
 const active3DCamera = computed(() => {
   const mode = activeCameraMode.value
-  const following = mapZoomed.value || !!zoomFollowDriverId.value
-  const pitchDeg = following && !mode.zoomed ? 42 : mode.pitchDeg
-  const camDist = following && !mode.zoomed ? 66 : mode.camDist
-  const focalLen = following && !mode.zoomed ? 158 : mode.focalLen
+  const mobile = isMobileViewport.value
+  const following = mapZoomed.value || !!zoomFollowDriverId.value || mobile
+  const pitchDeg = mobile ? mode.pitchDeg : following && !mode.zoomed ? 42 : mode.pitchDeg
+  const camDist = mobile ? mode.mobileCamDist : following && !mode.zoomed ? 66 : mode.camDist
+  const focalLen = mobile ? mode.mobileFocalLen : following && !mode.zoomed ? 158 : mode.focalLen
   return {
     targetX: cam3dTarget.value.x,
     targetY: cam3dTarget.value.y,
@@ -2184,12 +2193,12 @@ watch(selectedTrackFolder, () => {
                 <button
                   type="button"
                   class="small border cam-cycle-btn"
-                  style="padding: 0 0.45rem; font-size: 0.68rem; min-height: 24px;"
+                  style="padding: 0 0.42rem; min-height: 24px;"
+                  aria-label="Cycle 3D camera angle"
                   title="Click to cycle 3D camera angle"
                   @click.stop="toggleMapZoom()"
                 >
-                  <i class="tiny" style="color: var(--ctp-red);">{{ mapZoomed ? 'zoom_out' : 'videocam' }}</i>
-                  <span>{{ mapZoomed ? `${activeCameraMode.label} (${zoomedTargetCar.shortName})` : activeCameraMode.label }}</span>
+                  <i class="tiny" style="color: var(--ctp-red);">videocam</i>
                 </button>
                 <span
                   class="race-flag-pill"
@@ -2208,7 +2217,7 @@ watch(selectedTrackFolder, () => {
                   <span>{{ raceState.blueFlagCount }}</span>
                 </span>
               </div>
-              <div class="track-hud-group">
+              <div v-if="!isTrackFullscreen" class="track-hud-group">
                 <button type="button" class="small border" style="padding: 0 0.45rem; min-height: 24px;" @click.stop="openTrackModal">
                   <i class="tiny">info</i> Track
                 </button>
