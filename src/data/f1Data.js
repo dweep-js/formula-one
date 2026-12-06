@@ -22,7 +22,7 @@ export const TEAM_COLORS = {
   atlassian_williams: '#64C4FF',
   visa_cash_app_racing_bulls: '#6692FF',
   tgr_haas: '#B6BABD',
-  audi_revolut: '#F50537',
+  audi_revolut: '#D8002E',
   aston_martin_aramco: '#229971',
   cadillac: '#D4AF37',
 }
@@ -32,13 +32,28 @@ export const TEAM_TEXT_COLORS = {
   scuderia_ferrari: '#ffffff',
   oracle_red_bull_racing: '#ffffff',
   mclaren_mastercard: '#11111b',
-  bwt_alpine: '#ffffff',
+  bwt_alpine: '#11111b',
   atlassian_williams: '#11111b',
   visa_cash_app_racing_bulls: '#11111b',
   tgr_haas: '#11111b',
   audi_revolut: '#ffffff',
-  aston_martin_aramco: '#ffffff',
+  aston_martin_aramco: '#11111b',
   cadillac: '#11111b',
+}
+
+// High-contrast foreground text variants for dark #1e1e2e / #181825 surfaces (>= 4.5:1 WCAG AA)
+export const TEAM_DISPLAY_COLORS = {
+  mercedes_amg_petronas: '#00D2BE',
+  scuderia_ferrari: '#FF5C7C',
+  oracle_red_bull_racing: '#7AA8FF',
+  mclaren_mastercard: '#FF9429',
+  bwt_alpine: '#38B6FF',
+  atlassian_williams: '#64C4FF',
+  visa_cash_app_racing_bulls: '#7DA4FF',
+  tgr_haas: '#CDD6F4',
+  audi_revolut: '#FF5C7C',
+  aston_martin_aramco: '#35C996',
+  cadillac: '#E2BE4E',
 }
 
 export const TEAM_ACCENTS = {

@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { TEAM_COLORS, TEAM_TEXT_COLORS, TEAM_LOGOS } from './data/f1Data.js'
+import { TEAM_COLORS, TEAM_TEXT_COLORS, TEAM_DISPLAY_COLORS, TEAM_LOGOS } from './data/f1Data.js'
 import { buildProjected3DScene } from './data/circuit3d.js'
 import { TIRE_THERMAL_WINDOWS } from './physics/f1PhysicsEngine.js'
 import { getRegionalBackdrop } from './data/regionalBackdrops.js'
@@ -855,141 +855,150 @@ watch(selectedTrackFolder, () => {
     <!-- MOBILE-RESPONSIVE HEADER -->
     <header v-if="!isTrackFullscreen" class="f1-header">
       <div class="f1-header-inner">
-        <div class="f1-header-group">
-          <button
-            type="button"
-            class="small border"
-            title="Previous Round"
-            :disabled="raceState.running"
-            @click="prevRound"
-          >
-            <i class="tiny">chevron_left</i>
-          </button>
+        <div class="f1-header-group f1-header-meta">
+          <div class="f1-header-round-nav">
+            <button
+              type="button"
+              class="small border"
+              title="Previous Round"
+              :disabled="raceState.running"
+              @click="prevRound"
+            >
+              <i class="tiny">chevron_left</i>
+            </button>
 
-          <button
-            type="button"
-            class="small border mono"
-            title="Track Info & Speed Trap"
-            @click="openTrackModal"
-            style="flex: 1; min-width: 0;"
-          >
-            <i class="tiny" style="color: var(--ctp-red);">location_on</i>
-            <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-              {{ currentCalendarEntry ? `Round ${String(currentCalendarEntry.round).padStart(2, '0')}` : 'Special' }}
-              • {{ currentTrack.name }} ({{ sessionType }})
+            <button
+              type="button"
+              class="small border mono f1-track-nav-btn"
+              title="Track Info & Speed Trap"
+              @click="openTrackModal"
+              style="flex: 1; min-width: 0;"
+            >
+              <i class="tiny" style="color: var(--ctp-red);">location_on</i>
+              <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                {{ currentCalendarEntry ? `Round ${String(currentCalendarEntry.round).padStart(2, '0')}` : 'Special' }}
+                • {{ currentTrack.name }} ({{ sessionType }})
+              </span>
+            </button>
+
+            <button
+              type="button"
+              class="small border"
+              title="Next Round"
+              :disabled="raceState.running"
+              @click="nextRound"
+            >
+              <i class="tiny">chevron_right</i>
+            </button>
+          </div>
+
+          <div class="f1-header-status">
+            <span class="lap-counter-pill" title="Race Leader Lap Counter">
+              LAP {{ raceState.currentLap }} / {{ activeLaps }}
+              <span v-if="raceLeader && raceState.currentLap > 0" class="lap-leader-tag ctp-muted" style="font-weight: 600;">
+                • {{ raceLeader.name.split(' ').pop().toUpperCase() }}
+              </span>
             </span>
-          </button>
-
-          <button
-            type="button"
-            class="small border"
-            title="Next Round"
-            :disabled="raceState.running"
-            @click="nextRound"
-          >
-            <i class="tiny">chevron_right</i>
-          </button>
-
-          <span class="lap-counter-pill" title="Race Leader Lap Counter">
-            LAP {{ raceState.currentLap }} / {{ activeLaps }}
-            <span v-if="raceLeader && raceState.currentLap > 0" class="lap-leader-tag ctp-muted" style="font-weight: 600;">
-              • {{ raceLeader.name.split(' ').pop().toUpperCase() }}
+            <span class="mono ctp-muted f1-weather-pill" style="font-size: 0.78rem; white-space: nowrap;">
+              {{ raceState.weatherLabel }}
             </span>
-          </span>
-          <span class="mono ctp-muted" style="font-size: 0.78rem; white-space: nowrap;">
-            {{ raceState.weatherLabel }}
-          </span>
-          <span
-            class="race-flag-pill"
-            :class="`tone-${raceFlagDisplay.tone}`"
-            :title="raceFlagDisplay.title"
-          >
-            <i class="tiny">flag</i>
-            <span>{{ raceFlagDisplay.label }}</span>
-          </span>
-          <span
-            class="race-blue-pill"
-            :class="{ active: raceState.blueFlagCount > 0 }"
-            :title="raceState.blueFlagCount > 0 ? `Blue Flag active for ${raceState.blueFlagCount} car(s)` : 'No Blue Flags'"
-          >
-            <i class="tiny">outlined_flag</i>
-            <span>{{ raceState.blueFlagCount }}</span>
-          </span>
+            <span
+              class="race-flag-pill"
+              :class="`tone-${raceFlagDisplay.tone}`"
+              :title="raceFlagDisplay.title"
+            >
+              <i class="tiny">flag</i>
+              <span>{{ raceFlagDisplay.label }}</span>
+            </span>
+            <span
+              class="race-blue-pill"
+              :class="{ active: raceState.blueFlagCount > 0 }"
+              :title="raceState.blueFlagCount > 0 ? `Blue Flag active for ${raceState.blueFlagCount} car(s)` : 'No Blue Flags'"
+            >
+              <i class="tiny">outlined_flag</i>
+              <span>{{ raceState.blueFlagCount }}</span>
+            </span>
+          </div>
         </div>
 
-        <div class="f1-header-group">
-          <button
-            v-if="!raceState.running"
-            type="button"
-            class="small primary"
-            @click="handleStartRaceClick"
-          >
-            <i class="tiny">play_arrow</i>
-            <span>{{ raceState.paused ? 'Resume' : 'Start Race' }}</span>
-          </button>
-          <button v-else type="button" class="small secondary" @click="pauseRace">
-            <i class="tiny">pause</i>
-            <span>Pause</span>
-          </button>
+        <div class="f1-header-group f1-header-nav">
+          <div class="f1-header-actions">
+            <button
+              v-if="!raceState.running"
+              type="button"
+              class="small primary f1-play-btn"
+              @click="handleStartRaceClick"
+            >
+              <i class="tiny">play_arrow</i>
+              <span>{{ raceState.paused ? 'Resume' : 'Start Race' }}</span>
+            </button>
+            <button v-else type="button" class="small secondary f1-play-btn" @click="pauseRace">
+              <i class="tiny">pause</i>
+              <span>Pause</span>
+            </button>
 
-          <button type="button" class="small border" title="Reset Grid" @click="setupGrid">
-            <i class="tiny">restart_alt</i>
-          </button>
+            <button type="button" class="small border" title="Reset Grid" @click="setupGrid">
+              <i class="tiny">restart_alt</i>
+            </button>
 
-          <button
-            type="button"
-            class="small border mono"
-            title="Click to cycle simulation speed"
-            @click="cycleSpeed"
-          >
-            <i class="tiny" style="color: var(--ctp-red);">speed</i>
-            <span>{{ simSpeed }}×</span>
-          </button>
+            <button
+              type="button"
+              class="small border mono"
+              title="Click to cycle simulation speed"
+              @click="cycleSpeed"
+            >
+              <i class="tiny" style="color: var(--ctp-red);">speed</i>
+              <span>{{ simSpeed }}×</span>
+            </button>
 
-          <button
-            type="button"
-            class="small"
-            :class="activeTab === 'setup' ? 'primary' : 'border'"
-            @click="activeTab = 'setup'"
-          >
-            <i class="tiny">tune</i>
-            <span>Setup</span>
-          </button>
-          <button
-            type="button"
-            class="small"
-            :class="activeTab === 'race' ? 'primary' : 'border'"
-            @click="activeTab = 'race'"
-          >
-            <i class="tiny">flag</i>
-            <span>Race</span>
-          </button>
-          <button
-            type="button"
-            class="small"
-            :class="activeTab === 'standings' ? 'primary' : 'border'"
-            title="Standings"
-            @click="activeTab = 'standings'"
-          >
-            <i class="tiny">leaderboard</i>
-            <span>Standings</span>
-          </button>
-          <button
-            type="button"
-            class="small border"
-            title="F1 Rules & Weekend Guide"
-            @click="openRulesModal"
-          >
-            <i class="tiny">menu_book</i>
-            <span>Rules</span>
-          </button>
-          <span
-            class="mono ctp-muted"
-            title="Application Version"
-            style="font-size: 0.72rem; padding: 0.16rem 0.45rem; border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; font-weight: 700;"
-          >
-            {{ APP_VERSION }}
-          </span>
+            <button
+              type="button"
+              class="small border"
+              title="F1 Rules & Weekend Guide"
+              @click="openRulesModal"
+            >
+              <i class="tiny">menu_book</i>
+              <span>Rules</span>
+            </button>
+            <span
+              class="mono ctp-muted f1-version-pill"
+              title="Application Version"
+              style="font-size: 0.72rem; padding: 0.16rem 0.45rem; border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; font-weight: 700;"
+            >
+              {{ APP_VERSION }}
+            </span>
+          </div>
+
+          <div class="f1-header-tabs">
+            <button
+              type="button"
+              class="small"
+              :class="activeTab === 'setup' ? 'primary' : 'border'"
+              @click="activeTab = 'setup'"
+            >
+              <i class="tiny">tune</i>
+              <span>Setup</span>
+            </button>
+            <button
+              type="button"
+              class="small"
+              :class="activeTab === 'race' ? 'primary' : 'border'"
+              @click="activeTab = 'race'"
+            >
+              <i class="tiny">flag</i>
+              <span>Race</span>
+            </button>
+            <button
+              type="button"
+              class="small"
+              :class="activeTab === 'standings' ? 'primary' : 'border'"
+              title="Standings"
+              @click="activeTab = 'standings'"
+            >
+              <i class="tiny">leaderboard</i>
+              <span>Standings</span>
+            </button>
+          </div>
         </div>
       </div>
     </header>
@@ -1003,16 +1012,16 @@ watch(selectedTrackFolder, () => {
             <div class="mono" style="font-size: 0.72rem; color: var(--ctp-red); letter-spacing: 0.08em;">
               NEXT SESSION • {{ sessionType }} • {{ currentCalendarEntry ? currentCalendarEntry.date : 'EXHIBITION' }}
             </div>
-            <h5 class="f1-display no-margin" style="color: var(--ctp-rosewater); margin-top: 0.15rem !important;">
+            <h1 class="f1-display no-margin f1-hero-title" style="color: var(--ctp-rosewater); margin-top: 0.15rem !important;">
               {{ currentCalendarEntry ? `Round ${String(currentCalendarEntry.round).padStart(2, '0')} — ` : '' }}{{ currentTrack.name }}
-            </h5>
+            </h1>
             <div class="ctp-muted mono" style="font-size: 0.78rem; margin-top: 0.2rem;">
               {{ currentTrack.location }}, {{ currentTrack.country }} • {{ activeLaps }} Laps • Rain Risk
               {{ currentCalendarEntry ? `${currentCalendarEntry.rainMin}–${currentCalendarEntry.rainMax}%` : currentTrack.rain.chance }}
             </div>
           </div>
 
-          <div class="f1-header-group">
+          <div class="f1-header-group f1-hero-actions">
             <button
               type="button"
               class="small"
@@ -1035,7 +1044,7 @@ watch(selectedTrackFolder, () => {
               :class="setupSubTab === 'calendar' ? 'secondary' : 'border'"
               @click="setupSubTab = 'calendar'"
             >
-              Calendar ({{ calendar.length }}R)
+              Calendar
             </button>
             <button type="button" class="primary" @click="handleStartRaceClick">
               <i class="tiny">play_arrow</i>
@@ -1046,7 +1055,7 @@ watch(selectedTrackFolder, () => {
 
         <!-- NORMAL GP vs SPRINT WEEKEND STRUCTURE (SPRINT ONLY ON 10 DESIGNATED ROUNDS) -->
         <section class="weekend-bar">
-          <div class="row middle-align" style="gap: 0.45rem;">
+          <div class="weekend-bar-title">
             <strong class="f1-display" style="font-size: 0.8rem; color: var(--ctp-rosewater);">
               {{ isSprintWeekend ? 'Sprint Weekend (10-Round Format)' : 'Grand Prix Weekend Format' }}
             </strong>
@@ -1054,7 +1063,7 @@ watch(selectedTrackFolder, () => {
               {{ weekendSchedule.join(' → ') }}
             </span>
           </div>
-          <div class="row wrap" style="gap: 0.3rem;">
+          <div class="weekend-bar-stages">
             <button
               v-for="stage in weekendSchedule"
               :key="stage"
@@ -1115,7 +1124,7 @@ watch(selectedTrackFolder, () => {
 
           <div class="f1-setup-split">
             <article class="ctp-card small-padding">
-              <div class="f1-display" :style="{ color: playerTeam.color, fontWeight: 700, fontSize: '0.98rem' }">
+              <div class="f1-display" :style="{ color: TEAM_DISPLAY_COLORS[playerTeam.id] || playerTeam.color, fontWeight: 700, fontSize: '0.98rem' }">
                 {{ playerTeam.name }}
               </div>
               <div
@@ -1163,6 +1172,7 @@ watch(selectedTrackFolder, () => {
                 <input
                   type="range"
                   class="f1-slider"
+                  aria-label="PU Durability"
                   min="0"
                   max="100"
                   step="5"
@@ -1245,12 +1255,11 @@ watch(selectedTrackFolder, () => {
               </strong>
               <span class="ctp-muted mono" style="font-size: 0.7rem;">Grip • Wear/Lap • Stint Life • Optimal Temp</span>
             </div>
-            <div class="row wrap" style="gap: 0.5rem;">
+            <div class="tire-specs-grid">
               <div
                 v-for="t in CIRCUIT_TIRE_LIST"
                 :key="`spec-${t.id}`"
-                class="ctp-crust"
-                style="flex: 1; min-width: 170px; padding: 0.45rem 0.6rem; display: flex; align-items: center; gap: 0.5rem;"
+                class="ctp-crust tire-spec-card"
               >
                 <img :src="t.image" :alt="t.name" style="width: 28px; height: 28px; object-fit: contain;" />
                 <div style="min-width: 0;">
@@ -1271,8 +1280,8 @@ watch(selectedTrackFolder, () => {
 
         <!-- SETUP TAB 2: FIRST PICK TEAM -> PICK CAR OR DRIVER -> CLEAN SLIDERS -->
         <template v-else-if="setupSubTab === 'lineup'">
-          <div class="row wrap middle-align" style="justify-content: space-between; gap: 0.5rem;">
-            <div class="row wrap" style="gap: 0.3rem;">
+          <div class="lineup-team-toolbar">
+            <div class="lineup-team-chips">
               <button
                 v-for="team in Object.values(teamStates)"
                 :key="team.id"
@@ -1285,11 +1294,11 @@ watch(selectedTrackFolder, () => {
                 {{ team.name.replace(/ F1 Team| Formula One Team/gi, '') }}
               </button>
             </div>
-            <button type="button" class="small border" @click="resetLineupAndStats">Reset Defaults</button>
+            <button type="button" class="small border lineup-reset-btn" @click="resetLineupAndStats">Reset Defaults</button>
           </div>
 
           <article v-if="editTeam" class="ctp-card">
-            <div class="row wrap" style="gap: 0.4rem; margin-bottom: 0.9rem;">
+            <div class="lineup-target-tabs" style="margin-bottom: 0.9rem;">
               <button
                 type="button"
                 class="small"
@@ -1348,6 +1357,7 @@ watch(selectedTrackFolder, () => {
                   <input
                     type="range"
                     class="f1-slider"
+                    :aria-label="cf.label"
                     min="1"
                     max="100"
                     :value="editTeam.car[cf.key]"
@@ -1450,6 +1460,7 @@ watch(selectedTrackFolder, () => {
                     <input
                       type="range"
                       class="f1-slider"
+                      :aria-label="sf.label"
                       min="1"
                       max="100"
                       :value="editSelectedDriver.ratings[sf.key]"
@@ -1467,15 +1478,15 @@ watch(selectedTrackFolder, () => {
         <article v-else class="ctp-card">
           <div class="cal-header-bar">
             <div class="cal-header-title">
-              <h6 class="f1-display no-margin" style="color: var(--ctp-rosewater);">2027 FIA Calendar</h6>
+              <h2 class="f1-display no-margin f1-section-h2" style="color: var(--ctp-rosewater);">2027 FIA Calendar</h2>
               <span class="ctp-muted mono" style="font-size: 0.78rem;">{{ calendar.length }} Rounds</span>
             </div>
             <div class="cal-header-actions">
-              <button type="button" class="small border" @click="showCalendarImport = !showCalendarImport">
+              <button type="button" class="small border cal-ctrl-btn" @click="showCalendarImport = !showCalendarImport">
                 <i class="tiny">content_paste</i>
                 <span>Paste Schedule</span>
               </button>
-              <button type="button" class="small border" @click="resetCalendar2027">
+              <button type="button" class="small border cal-ctrl-btn" @click="resetCalendar2027">
                 <i class="tiny">restart_alt</i>
                 <span>Reset 2027</span>
               </button>
@@ -1491,7 +1502,7 @@ watch(selectedTrackFolder, () => {
               />
             </div>
             <div class="cal-import-actions">
-              <button type="button" class="small secondary" @click="handleImportCalendar">Apply Schedule</button>
+              <button type="button" class="small secondary cal-ctrl-btn" @click="handleImportCalendar">Apply Schedule</button>
               <span v-if="calendarImportStatus" class="mono" style="font-size: 0.76rem; color: var(--ctp-green);">
                 {{ calendarImportStatus }}
               </span>
@@ -1506,7 +1517,7 @@ watch(selectedTrackFolder, () => {
                 aria-label="Circuit to Add"
               />
             </div>
-            <button type="button" class="small secondary" @click="addCalendarRound(newCalendarTrackFolder)">
+            <button type="button" class="small secondary cal-ctrl-btn" @click="addCalendarRound(newCalendarTrackFolder)">
               <i class="tiny">add</i>
               <span>Add Round</span>
             </button>
@@ -1628,6 +1639,7 @@ watch(selectedTrackFolder, () => {
       <!-- RESPONSIVE RACE BROADCAST VIEW -->
       <template v-else-if="activeTab === 'race'">
         <div class="f1-race-view">
+          <h1 class="sr-only">{{ currentTrack.name }} — Live Race Control</h1>
         <!-- 1st, 2nd, 3rd FULL-BODY PODIUM STRIP -->
         <div v-if="!isTrackFullscreen" class="f1-podium-grid">
           <div v-for="(d, idx) in topThree" :key="d.id" class="podium-pill" style="justify-content: space-between;">
@@ -1647,7 +1659,7 @@ watch(selectedTrackFolder, () => {
                 class="driver-fullbody-sm clickable-img"
                 @click="openDriverModal(d.id)"
               />
-              <div style="min-width: 0; max-width: 100px;">
+              <div class="podium-driver-meta" style="min-width: 0; flex: 1;">
                 <div style="font-weight: 700; font-size: 0.84rem; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                   {{ d.name }}
                 </div>
@@ -1676,8 +1688,8 @@ watch(selectedTrackFolder, () => {
             class="pitwall-card"
             :style="{ borderLeftColor: pd.teamColor }"
           >
-            <div class="row middle-align" style="justify-content: space-between; margin-bottom: 0.35rem;">
-              <div class="row middle-align" style="gap: 0.4rem;">
+            <div class="row middle-align pitwall-card-head" style="justify-content: space-between; margin-bottom: 0.35rem;">
+              <div class="row wrap middle-align" style="gap: 0.35rem;">
                 <strong style="font-size: 0.82rem;">{{ pd.name }}</strong>
                 <span class="mono ctp-muted" style="font-size: 0.72rem;">P{{ pd.position }}</span>
                 <span v-if="pd.drsActive" class="status-badge" style="background: #a6e3a1; color: #11111b;">DRS</span>
@@ -1711,14 +1723,14 @@ watch(selectedTrackFolder, () => {
               </div>
             </div>
 
-            <div class="row middle-align" style="justify-content: space-between; gap: 0.35rem;">
-              <span class="mono ctp-muted" style="font-size: 0.66rem;">
+            <div class="row middle-align pitwall-card-foot" style="justify-content: space-between; gap: 0.35rem;">
+              <span class="mono ctp-muted pitwall-tele-stats" style="font-size: 0.66rem;">
                 Lat {{ pd.telemetry?.latG ?? 0 }}G • Long {{ pd.telemetry?.longG ?? 0 }}G • DF {{ pd.telemetry?.downforceN ?? 0 }}N
               </span>
-              <div class="row" style="gap: 0.22rem;">
+              <div class="row wrap pitwall-btn-group" style="gap: 0.24rem;">
                 <button
                   type="button"
-                  class="small"
+                  class="small pitwall-ctrl-btn"
                   :class="autoPitStrategy ? 'secondary' : 'border'"
                   style="padding: 0 0.38rem; font-size: 0.64rem; min-height: 22px;"
                   title="Toggle automatic pit wall tire & wing stops"
@@ -1728,7 +1740,7 @@ watch(selectedTrackFolder, () => {
                 </button>
                 <button
                   type="button"
-                  class="small"
+                  class="small pitwall-ctrl-btn"
                   :class="!pd.manualErsOverride ? 'secondary' : 'border'"
                   style="padding: 0 0.38rem; font-size: 0.64rem; min-height: 22px;"
                   title="Automatic ERS switching (click after manual override to resume auto)"
@@ -1740,7 +1752,7 @@ watch(selectedTrackFolder, () => {
                   v-for="mode in Object.values(ERS_MODES)"
                   :key="mode.id"
                   type="button"
-                  class="small"
+                  class="small pitwall-ctrl-btn"
                   :class="pd.ersMode === mode.id ? 'primary' : 'border'"
                   style="padding: 0 0.38rem; font-size: 0.64rem; min-height: 22px;"
                   @click="setDriverErsMode(pd.id, mode.id)"
@@ -1769,7 +1781,11 @@ watch(selectedTrackFolder, () => {
             <div v-if="!isTrackFullscreen" class="regional-banner regional-badge mono">
               <div class="regional-banner-left">
                 <span class="regional-badge-dot" :style="{ backgroundColor: '#f38ba8' }"></span>
-                <strong>{{ currentTrack?.name?.toUpperCase() }}</strong>
+                <strong
+                  class="regional-track-link"
+                  title="Click for Track Info"
+                  @click.stop="openTrackModal"
+                >{{ currentTrack?.name?.toUpperCase() }}</strong>
                 <span class="regional-badge-sub">• {{ currentTrack?.location }}, {{ currentTrack?.country }}</span>
               </div>
               <div class="regional-banner-right">
@@ -2189,26 +2205,23 @@ watch(selectedTrackFolder, () => {
                   <span>{{ raceState.blueFlagCount }}</span>
                 </span>
               </div>
-              <div v-if="!isTrackFullscreen" class="track-hud-group">
-                <button type="button" class="small border" style="padding: 0 0.45rem; min-height: 24px;" @click.stop="openTrackModal">
-                  <i class="tiny">info</i> Track
-                </button>
-              </div>
             </div>
           </div>
 
           <div class="timing-aside" style="position: relative;">
-            <div class="lap-counter-overlay">
-              <span class="lap-counter-pill" style="font-size: 0.68rem;">
-                LEADER LAP {{ raceState.currentLap }}/{{ activeLaps }}
-              </span>
-            </div>
             <div class="timing-aside-head">
-              <strong class="f1-display" style="font-size: 0.84rem; color: var(--ctp-rosewater);">22 Grid Order</strong>
-              <span class="ctp-muted" style="font-size: 0.7rem;">Click driver to spectate</span>
+              <div class="timing-aside-title-group">
+                <strong class="f1-display" style="font-size: 0.84rem; color: var(--ctp-rosewater);">22 Grid Order</strong>
+                <span class="ctp-muted timing-aside-hint" style="font-size: 0.68rem;">Tap driver to spectate</span>
+              </div>
+              <div class="lap-counter-overlay">
+                <span class="lap-counter-pill" style="font-size: 0.68rem;">
+                  LEADER LAP {{ raceState.currentLap }}/{{ activeLaps }}
+                </span>
+              </div>
             </div>
 
-            <div class="standings-scroll">
+            <div class="standings-scroll" tabindex="0" aria-label="22 Grid Order Standings">
               <div
                 v-for="d in sortedStandings"
                 :key="d.id"
@@ -2372,7 +2385,7 @@ watch(selectedTrackFolder, () => {
               </strong>
             </div>
 
-            <div class="race-log-box">
+            <div class="race-log-box" tabindex="0" aria-label="Live Commentary Feed">
               <div v-if="commentaryFeed.length === 0" class="ctp-muted">
                 CROFTY &amp; ANT IN THE BOX — PRESS START RACE FOR LIGHTS OUT.
               </div>
@@ -2399,7 +2412,7 @@ watch(selectedTrackFolder, () => {
               </span>
             </div>
 
-            <div class="race-log-box">
+            <div class="race-log-box" tabindex="0" aria-label="Race Control Log">
               <div v-if="raceLog.length === 0" class="ctp-muted">
                 READY — PRESS START RACE.
               </div>
@@ -2432,41 +2445,44 @@ watch(selectedTrackFolder, () => {
 
       <!-- RESPONSIVE STANDINGS & GARAGE -->
       <template v-else>
+        <h1 class="sr-only">2027 Formula 1 Constructors &amp; Drivers Standings</h1>
         <div class="f1-standings-split">
           <article class="ctp-card">
-            <h6 class="f1-display no-margin" style="margin-bottom: 0.6rem; color: var(--ctp-rosewater);">
+            <h2 class="f1-display no-margin f1-section-h2" style="margin-bottom: 0.6rem; color: var(--ctp-rosewater);">
               Constructors Championship
-            </h6>
-            <table class="border no-space" style="font-size: 0.82rem;">
-              <thead>
-                <tr>
-                  <th>Pos</th>
-                  <th>Team</th>
-                  <th>Avg</th>
-                  <th>PU</th>
-                  <th>Pts</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="(t, idx) in constructorStandings" :key="t.id">
-                  <td class="mono">{{ idx + 1 }}</td>
-                  <td :style="{ color: t.color, fontWeight: 700, cursor: 'pointer' }" @click="openTeamModal(t.id)">
-                    {{ t.name }}
-                  </td>
-                  <td class="mono">{{ t.car.avg }}</td>
-                  <td class="mono" :style="{ color: healthColor(t.engineHealth) }">{{ t.engineHealth.toFixed(1) }}%</td>
-                  <td class="mono" style="font-weight: 700;">{{ t.points }}</td>
-                </tr>
-              </tbody>
-            </table>
+            </h2>
+            <div class="standings-table-wrap">
+              <table class="border no-space standings-table" style="font-size: 0.82rem;">
+                <thead>
+                  <tr>
+                    <th>Pos</th>
+                    <th>Team</th>
+                    <th>Avg</th>
+                    <th>PU</th>
+                    <th>Pts</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(t, idx) in constructorStandings" :key="t.id">
+                    <td class="mono">{{ idx + 1 }}</td>
+                    <td :style="{ color: TEAM_DISPLAY_COLORS[t.id] || t.color, fontWeight: 700, cursor: 'pointer' }" @click="openTeamModal(t.id)">
+                      {{ t.name }}
+                    </td>
+                    <td class="mono">{{ t.car.avg }}</td>
+                    <td class="mono" :style="{ color: healthColor(t.engineHealth) }">{{ t.engineHealth.toFixed(1) }}%</td>
+                    <td class="mono" style="font-weight: 700;">{{ t.points }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </article>
 
           <article class="ctp-card">
-            <h6 class="f1-display no-margin" style="margin-bottom: 0.6rem; color: var(--ctp-rosewater);">
+            <h2 class="f1-display no-margin f1-section-h2" style="margin-bottom: 0.6rem; color: var(--ctp-rosewater);">
               Drivers Championship
-            </h6>
-            <div style="max-height: 360px; overflow-y: auto;">
-              <table class="border no-space" style="font-size: 0.82rem;">
+            </h2>
+            <div class="standings-table-wrap" tabindex="0" aria-label="Drivers Championship Standings" style="max-height: 360px; overflow-y: auto;">
+              <table class="border no-space standings-table" style="font-size: 0.82rem;">
                 <thead>
                   <tr>
                     <th>Pos</th>
@@ -2532,7 +2548,7 @@ watch(selectedTrackFolder, () => {
         <div class="f1-standings-split">
           <article v-for="t in constructorStandings" :key="t.id" class="ctp-card">
             <div class="row middle-align" style="justify-content: space-between;">
-              <h6 class="f1-display no-margin" :style="{ color: t.color }">{{ t.name }}</h6>
+              <h2 class="f1-display no-margin f1-section-h2" :style="{ color: TEAM_DISPLAY_COLORS[t.id] || t.color }">{{ t.name }}</h2>
               <span class="ctp-muted" style="font-size: 0.72rem;">Click car to rotate</span>
             </div>
 
@@ -2577,13 +2593,13 @@ watch(selectedTrackFolder, () => {
       <div v-if="inspectModal.type === 'driver' && modalDriver">
         <div class="row middle-align" style="justify-content: space-between; margin-bottom: 0.6rem;">
           <div>
-            <h6 class="f1-display no-margin">{{ modalDriver.name }}</h6>
+            <h2 class="f1-display no-margin f1-section-h2">{{ modalDriver.name }}</h2>
             <div
               class="ctp-muted"
               style="font-size: 0.8rem; cursor: pointer;"
               @click="openTeamModal(modalDriver.teamId)"
             >
-              D{{ modalDriver.seat }} • <span :style="{ color: modalDriver.teamColor, fontWeight: 700 }">{{ modalDriver.team }}</span>
+              D{{ modalDriver.seat }} • <span :style="{ color: TEAM_DISPLAY_COLORS[modalDriver.teamId] || modalDriver.teamColor, fontWeight: 700 }">{{ modalDriver.team }}</span>
             </div>
           </div>
           <button type="button" class="small border" @click="closeModal"><i class="tiny">close</i></button>
@@ -2674,7 +2690,7 @@ watch(selectedTrackFolder, () => {
       <div v-else-if="inspectModal.type === 'team' && modalTeam">
         <div class="row middle-align" style="justify-content: space-between; margin-bottom: 0.5rem;">
           <div>
-            <h6 class="f1-display no-margin" :style="{ color: modalTeam.color }">{{ modalTeam.name }}</h6>
+            <h2 class="f1-display no-margin f1-section-h2" :style="{ color: TEAM_DISPLAY_COLORS[modalTeam.id] || modalTeam.color }">{{ modalTeam.name }}</h2>
             <span class="ctp-muted" style="font-size: 0.72rem;">Click car image to change angle ({{ liveryModalAngle }})</span>
           </div>
           <button type="button" class="small border" @click="closeModal"><i class="tiny">close</i></button>
@@ -2726,7 +2742,7 @@ watch(selectedTrackFolder, () => {
       <div v-else-if="inspectModal.type === 'track'">
         <div class="row middle-align" style="justify-content: space-between; margin-bottom: 0.5rem;">
           <div>
-            <h6 class="f1-display no-margin">{{ currentTrack.name }}</h6>
+            <h2 class="f1-display no-margin f1-section-h2">{{ currentTrack.name }}</h2>
             <div class="ctp-muted" style="font-size: 0.78rem;">{{ currentTrack.location }}, {{ currentTrack.country }}</div>
           </div>
           <button type="button" class="small border" @click="closeModal"><i class="tiny">close</i></button>
@@ -2784,7 +2800,7 @@ watch(selectedTrackFolder, () => {
         <div class="row middle-align" style="justify-content: space-between; margin-bottom: 0.5rem;">
           <div class="row middle-align" style="gap: 0.55rem;">
             <img :src="modalTire.image" :alt="modalTire.name" style="width: 40px; height: 40px; object-fit: contain;" />
-            <h6 class="f1-display no-margin" :style="{ color: modalTire.color }">Pirelli {{ modalTire.name }}</h6>
+            <h2 class="f1-display no-margin f1-section-h2" :style="{ color: modalTire.color }">Pirelli {{ modalTire.name }}</h2>
           </div>
           <button type="button" class="small border" @click="closeModal"><i class="tiny">close</i></button>
         </div>
@@ -2844,9 +2860,9 @@ watch(selectedTrackFolder, () => {
       <div v-else-if="inspectModal.type === 'calendarDate' && activePickerRound">
         <div class="row middle-align" style="justify-content: space-between; margin-bottom: 0.55rem;">
           <div>
-            <h6 class="f1-display no-margin" style="color: var(--ctp-rosewater);">
+            <h2 class="f1-display no-margin f1-section-h2" style="color: var(--ctp-rosewater);">
               R{{ String(activePickerRound.round).padStart(2, '0') }} • {{ activePickerRound.name }}
-            </h6>
+            </h2>
             <div class="mono ctp-muted" style="font-size: 0.74rem;">
               Selected: <strong style="color: var(--ctp-text);">{{ calPickerStart }}</strong> to <strong style="color: var(--ctp-text);">{{ calPickerEnd }}</strong>
             </div>
@@ -2965,7 +2981,7 @@ watch(selectedTrackFolder, () => {
       <!-- F1 RULES & WEEKEND EXPLAINED MODAL -->
       <div v-else-if="inspectModal.type === 'rules'">
         <div class="row middle-align" style="justify-content: space-between; margin-bottom: 0.6rem;">
-          <h6 class="f1-display no-margin" style="color: var(--ctp-rosewater);">F1 Explained — Rules &amp; Weekend Format</h6>
+          <h2 class="f1-display no-margin f1-section-h2" style="color: var(--ctp-rosewater);">F1 Explained — Rules &amp; Weekend Format</h2>
           <button type="button" class="small border" @click="closeModal"><i class="tiny">close</i></button>
         </div>
         <div class="stat-stack" style="gap: 0.55rem;">

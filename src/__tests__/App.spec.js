@@ -194,7 +194,7 @@ describe('App', () => {
     expect(camCycleBtn.exists()).toBe(true)
     expect(camCycleBtn.text()).not.toContain('3D TV')
     expect(camCycleBtn.text()).not.toContain('Overhead')
-    expect(wrapper.findAll('.track-hud-bar button')).toHaveLength(2) // cam-cycle-btn + Track info button only
+    expect(wrapper.findAll('.track-hud-bar button')).toHaveLength(1) // cam-cycle-btn only (Track info button removed)
     await camCycleBtn.trigger('click')
     expect(wrapper.find('.track-stage.zoomed').exists()).toBe(true)
     expect(camCycleBtn.text()).not.toContain('Heli')
@@ -877,7 +877,7 @@ describe('Driver Styles, Telemetry Curves & Safety Car Physics', () => {
     await statInput.trigger('keydown.enter')
     expect(wrapper.find('input.stat-num-input').exists()).toBe(false)
 
-    const calBtn = wrapper.findAll('button').find((b) => b.text().includes('Calendar ('))
+    const calBtn = wrapper.findAll('button').find((b) => b.text().trim() === 'Calendar')
     await calBtn.trigger('click')
     expect(wrapper.findAll('.cal-rounds-list .cal-round-card').length).toBeGreaterThanOrEqual(1)
     expect(wrapper.findAll('.game-select-trigger').length).toBeGreaterThanOrEqual(2)
