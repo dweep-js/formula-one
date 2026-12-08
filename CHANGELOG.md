@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.4] - 2026-12-08
+
+### Changed
+- **Design pass**: pit-wall palette (asphalt graphite ramp, amber accent), spacing on the 4px scale, one readable type scale, radius by role, no glows, hue gradients or looping animations (`src/assets/catppuccin-mocha.css`, `src/App.vue`).
+- **Calendar**: round rows no longer render as 32px stadiums and the circuit dropdown is no longer clipped (`src/assets/catppuccin-mocha.css`).
+- **Version**: bumped to `v1.4` (`src/App.vue`, `package.json`).
+
 ## [1.3.1] - 2026-12-06
 
 ### Added
