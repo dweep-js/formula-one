@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 54" fill="none">
+  <!-- Williams W -->
+  <rect width="54" height="54" rx="8" fill="#005AFF"/>
+  <path d="M16 38 L21 20 L27 30 L33 20 L38 38" stroke="#FFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <text x="62" y="35" font-family="Titillium Web, sans-serif" font-weight="700" font-size="18" fill="#005AFF" letter-spacing="1">ATLASSIAN WILLIAMS</text>
+</svg>

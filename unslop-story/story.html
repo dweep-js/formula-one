@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="unslop-steps" content="Spacing, Color and icons, Type and copy, Details">
+  <style>
+    .s1 {
+      /* Spacing pass */
+      padding: 24px;
+      gap: 0.5rem;
+    }
+
+    .team-logo-inline {
+      height: 24px;
+      max-width: 48px;
+      margin-left: 0.5rem;
+    }
+
+    .timing-item-left {
+      gap: 0.42rem;
+    }
+
+    .timing-item-right {
+      gap: 0.32rem;
+    }
+
+    .spectate-row {
+      min-height: 60px;
+      padding: 0.4rem 0.5rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <div class="f1-main">
+      <div class="timing-aside">
+        <div class="spectate-telemetry">
+          <div class="lap-counter-overlay">
+            <span class="lap-counter-pill">LEADER LAP 1/19</span>
+          </div>
+          <div class="timing-aside-head">
+            <strong class="f1-display" style="font-size: 0.84rem; color: var(--ctp-rosewater);">22 Grid Order</strong>
+            <span class="ctp-muted" style="font-size: 0.7rem;">Click driver to spectate</span>
+          </div>
+
+          <div class="standings-scroll">
+            <div class="timing-item spectate-row" :class="{ spectating: zoomFollowDriverId === d.id }" :style="d.teamId === playerTeamId ? { backgroundColor: 'rgba(243, 139, 168, 0.1)' } : {}">
+              <div class="timing-item-left">
+                <span class="position-badge mono" style="font-weight: 700; color: var(--ctp-rosewater); min-width: 2.2rem; text-align: right; margin-right: 0.5rem;">
+                  {{ ordinal(d.position) }}
+                </span>
+                <span
+                  class="team-tla-badge"
+                  :class="{ seat2: d.seat === 2 }"
+                  :style="{
+                    backgroundColor: TEAM_COLORS[d.teamId] || '#585b70',
+                    color: TEAM_TEXT_COLORS[d.teamId] || '#ffffff',
+                    opacity: d.status === 'DNF' || d.status === 'DSQ' ? 0.35 : 1,
+                  }"
+                  :title="`${d.team} (Click for Car Info)`"
+                  @click.stop="openTeamModal(d.teamId)">
+                  {{ d.name.split(/\s+/).pop().slice(0, 3).toUpperCase() }}
+                </span>
+                <img
+                  v-if="TEAM_LOGOS[d.teamId]"
+                  :src="TEAM_LOGOS[d.teamId]"
+                  :alt="d.team"
+                  class="team-logo-inline"
+                />
+                <span class="timing-driver-name" style="font-weight: 700; color: var(--ctp-text);">
+                  {{ d.name }}
+                  <span class="driver-number" style="margin-left: 0.5rem; font-weight: 400; color: var(--ctp-subtext1); font-size: 0.85em;">#{{ d.number }}</span>
+                </span>
+              </div>
+
+              <div class="timing-item-right">
+                <!-- Grid Penalty - Enhanced Visibility -->
+                <span
+                  v-if="d.gridPenaltyApplied > 0 && !raceState.running && raceState.currentLap === 0"
+                  class="status-badge penalty-badge grid-penalty"
+                  :title="`+${d.gridPenaltyApplied}-place Power Unit grid penalty applied`"
+                >
+                  <i class="tiny" style="margin-right: 0.2rem;">warning</i>+{{ d.gridPenaltyApplied }} GRID
+                </span>
+
+                <!-- Blue Flag Indicator -->
+                <span
+                  class="timing-blue-dot"
+                  :class="{ active: d.blueFlagActive && (d.status === 'RACING' || d.status === 'INJURED') }"
+                  :title="
+                    d.blueFlagActive && (d.status === 'RACING' || d.status === 'INJURED')
+                      ? `Blue Flag — must let leading car ${d.blueFlagBy || ''} pass (+5s ignore / +10s obstruct)`
+                      : 'Track Clear'
+                  "
+                />
+
+                <!-- Front Wing Damage -->
+                <span
+                  v-if="d.frontWingDamage && d.status !== 'DNF' && d.status !== 'DSQ'"
+                  class="status-badge penalty-badge wing-damage"
+                  title="Front wing damaged — pit to replace nose cone"
+                >
+                  <i class="tiny" style="margin-right: 0.2rem;">build</i>WING
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

@@ -28,20 +28,20 @@ export const TEAM_COLORS = {
 }
 
 export const TEAM_TEXT_COLORS = {
-  mercedes_amg_petronas: '#11111b',
+  mercedes_amg_petronas: '#0b0b0c',
   scuderia_ferrari: '#ffffff',
   oracle_red_bull_racing: '#ffffff',
-  mclaren_mastercard: '#11111b',
-  bwt_alpine: '#11111b',
-  atlassian_williams: '#11111b',
-  visa_cash_app_racing_bulls: '#11111b',
-  tgr_haas: '#11111b',
+  mclaren_mastercard: '#0b0b0c',
+  bwt_alpine: '#0b0b0c',
+  atlassian_williams: '#0b0b0c',
+  visa_cash_app_racing_bulls: '#0b0b0c',
+  tgr_haas: '#0b0b0c',
   audi_revolut: '#ffffff',
-  aston_martin_aramco: '#11111b',
-  cadillac: '#11111b',
+  aston_martin_aramco: '#0b0b0c',
+  cadillac: '#0b0b0c',
 }
 
-// High-contrast foreground text variants for dark #1e1e2e / #181825 surfaces (>= 4.5:1 WCAG AA)
+// High-contrast foreground text variants for dark #161617 / #101011 surfaces (>= 4.5:1 WCAG AA)
 export const TEAM_DISPLAY_COLORS = {
   mercedes_amg_petronas: '#00D2BE',
   scuderia_ferrari: '#FF5C7C',
@@ -50,24 +50,24 @@ export const TEAM_DISPLAY_COLORS = {
   bwt_alpine: '#38B6FF',
   atlassian_williams: '#64C4FF',
   visa_cash_app_racing_bulls: '#7DA4FF',
-  tgr_haas: '#CDD6F4',
+  tgr_haas: '#eaeaeb',
   audi_revolut: '#FF5C7C',
   aston_martin_aramco: '#35C996',
   cadillac: '#E2BE4E',
 }
 
 export const TEAM_ACCENTS = {
-  mercedes_amg_petronas: '#181825',
-  scuderia_ferrari: '#f9e2af',
-  oracle_red_bull_racing: '#f9e2af',
-  mclaren_mastercard: '#181825',
+  mercedes_amg_petronas: '#101011',
+  scuderia_ferrari: '#d9a441',
+  oracle_red_bull_racing: '#d9a441',
+  mclaren_mastercard: '#101011',
   bwt_alpine: '#FF87BC',
   atlassian_williams: '#1e3a8a',
   visa_cash_app_racing_bulls: '#ffffff',
   tgr_haas: '#E8002D',
   audi_revolut: '#ffffff',
-  aston_martin_aramco: '#a6e3a1',
-  cadillac: '#11111b',
+  aston_martin_aramco: '#4cc38a',
+  cadillac: '#0b0b0c',
 }
 
 const teamLogos = import.meta.glob('../assets/logos/*.png', { eager: true, import: 'default' })
@@ -99,7 +99,7 @@ export const TIRES = {
     id: 'soft',
     name: 'Soft',
     code: 'S',
-    color: '#f38ba8',
+    color: '#e05252',
     image: getTireUrl('soft'),
     dryGrip: 1.028,
     wetGrip: 0.36,
@@ -110,7 +110,7 @@ export const TIRES = {
     id: 'medium',
     name: 'Medium',
     code: 'M',
-    color: '#f9e2af',
+    color: '#d9a441',
     image: getTireUrl('medium'),
     dryGrip: 1.006,
     wetGrip: 0.4,
@@ -121,7 +121,7 @@ export const TIRES = {
     id: 'hard',
     name: 'Hard',
     code: 'H',
-    color: '#cdd6f4',
+    color: '#eaeaeb',
     image: getTireUrl('hard'),
     dryGrip: 0.986,
     wetGrip: 0.43,
@@ -132,7 +132,7 @@ export const TIRES = {
     id: 'intermediate',
     name: 'Inter',
     code: 'I',
-    color: '#a6e3a1',
+    color: '#4cc38a',
     image: getTireUrl('intermediate'),
     dryGrip: 0.78,
     wetGrip: 0.97,
@@ -143,7 +143,7 @@ export const TIRES = {
     id: 'wet',
     name: 'Full Wet',
     code: 'W',
-    color: '#89b4fa',
+    color: '#5b9dd9',
     image: getTireUrl('wet'),
     dryGrip: 0.64,
     wetGrip: 1.03,
@@ -288,7 +288,7 @@ export function loadTeamsAndDrivers() {
       folder: teamFolder,
       id: data.id,
       name: data.name,
-      color: TEAM_COLORS[data.id] || '#cba6f7',
+      color: TEAM_COLORS[data.id] || '#b48ef0',
       car: data.car || { aero: 80, engine: 80, chassis: 80, avg: 80 },
       liveries,
       drivers: teamDrivers,
@@ -632,10 +632,10 @@ export function buildCircuitGeometry(route, track = null) {
 
   // Trackside overhead gantry & straight perimeter F1 sponsor/venue banners
   const bannerLabels = [
-    { text: (track?.country || 'GRAND PRIX').toUpperCase().slice(0, 12), color: '#f38ba8', bg: '#1e1622' },
-    { text: 'PIRELLI', color: '#f9e2af', bg: '#1c1816' },
-    { text: 'ARAMCO', color: '#a6e3a1', bg: '#15201b' },
-    { text: 'ROLEX', color: '#94e2d5', bg: '#13211e' },
+    { text: (track?.country || 'GRAND PRIX').toUpperCase().slice(0, 12), color: '#e05252', bg: '#1e1622' },
+    { text: 'PIRELLI', color: '#d9a441', bg: '#1c1816' },
+    { text: 'ARAMCO', color: '#4cc38a', bg: '#15201b' },
+    { text: 'ROLEX', color: '#4fa79b', bg: '#13211e' },
   ]
   const straightWindows = findBestStraightWindows(pts, 4)
   const trackBanners = straightWindows.slice(0, 4).map((frac, idx) => {

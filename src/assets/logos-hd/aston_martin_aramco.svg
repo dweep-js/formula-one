@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 54" fill="none">
+  <!-- Aston Martin wings -->
+  <rect width="54" height="54" rx="8" fill="#007D3C"/>
+  <path d="M12 27 Q18 22 27 27 Q36 22 42 27 M12 27 Q18 32 27 27 Q36 32 42 27" stroke="#2D9F4D" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <text x="62" y="35" font-family="Titillium Web, sans-serif" font-weight="700" font-size="18" fill="#007D3C" letter-spacing="0.8">ASTON MARTIN ARAMCO</text>
+</svg>

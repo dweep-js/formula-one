@@ -20,9 +20,9 @@ export const AIR_DENSITY = 1.225
 export const ERS_MAX_POWER_W = 120_000 // FIA 120 kW MGU-K limit
 
 export const ERS_MODES = {
-  harvest: { id: 'harvest', label: 'HARVEST', powerScale: 0.25, regenScale: 1.45, color: '#a6e3a1' },
-  balanced: { id: 'balanced', label: 'BALANCED', powerScale: 0.72, regenScale: 1.0, color: '#89b4fa' },
-  overtake: { id: 'overtake', label: 'OVERTAKE', powerScale: 1.0, regenScale: 0.65, color: '#f38ba8' },
+  harvest: { id: 'harvest', label: 'HARVEST', powerScale: 0.25, regenScale: 1.45, color: '#4cc38a' },
+  balanced: { id: 'balanced', label: 'BALANCED', powerScale: 0.72, regenScale: 1.0, color: '#5b9dd9' },
+  overtake: { id: 'overtake', label: 'OVERTAKE', powerScale: 1.0, regenScale: 0.65, color: '#e05252' },
 }
 
 export const TIRE_THERMAL_WINDOWS = {

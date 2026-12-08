@@ -5,10 +5,10 @@
  */
 
 export const COMMENTATORS = {
-  crofty: { id: 'crofty', name: 'David Croft', tag: 'Crofty', color: '#f38ba8' },
-  ant: { id: 'ant', name: 'Anthony Davidson', tag: 'Ant', color: '#89dceb' },
-  brundle: { id: 'brundle', name: 'Martin Brundle', tag: 'Brundle', color: '#f9e2af' },
-  karun: { id: 'karun', name: 'Karun Chandhok', tag: 'Karun', color: '#a6e3a1' },
+  crofty: { id: 'crofty', name: 'David Croft', tag: 'Crofty', color: '#e05252' },
+  ant: { id: 'ant', name: 'Anthony Davidson', tag: 'Ant', color: '#6fa8d6' },
+  brundle: { id: 'brundle', name: 'Martin Brundle', tag: 'Brundle', color: '#d9a441' },
+  karun: { id: 'karun', name: 'Karun Chandhok', tag: 'Karun', color: '#4cc38a' },
 }
 
 export const F1_RULES_EXPLAINED = [
@@ -50,7 +50,11 @@ export const F1_RULES_EXPLAINED = [
   },
   {
     title: 'Pace, Aggression, Defense & Switchbacks',
-    body: 'Drivers with superior Pace and Aggression can overtake rivals with lower Pace and Defense, while strong Defense + Pace holds position. If both battling drivers have high Aggression, they carry a small crash/DNF risk. Rivals with similar Pace can immediately steal the position back!',
+    body: 'Drivers with superior Pace and Aggression can overtake rivals with lower Pace and Defense, while strong Defense + Pace holds position. If both battling drivers have high Aggression, they carry a small crash/DNF risk. Rivals with similar Pace can immediately steal the position back.',
+  },
+  {
+    title: 'Track Sectors (Purple / Green / Yellow / Grey) & Fastest Lap',
+    body: 'Every circuit has three sectors (S1, S2, S3). PURPLE = fastest time in that sector by ANY driver in the session; GREEN = driver\'s personal best in that sector; YELLOW = slower than the driver\'s personal best; GREY = no time set yet. Fastest Lap goes to the fastest full lap (S1 + S2 + S3) in the session — a driver does NOT need all three purple sectors to set Fastest Lap, and it can change hands repeatedly (often aided by DRS and fresh tires).',
   },
 ]
 
@@ -74,6 +78,9 @@ export function buildCommentaryLine(eventType, ctx = {}) {
     stage = 'GP',
     poleName = driverName,
     safetyCarBrand = 'Aston Martin Vantage',
+    lapTime = '',
+    freshTire = false,
+    purpleCount = 0,
   } = ctx
 
   switch (eventType) {
@@ -341,6 +348,27 @@ export function buildCommentaryLine(eventType, ctx = {}) {
         speaker: COMMENTATORS.ant,
         tone: 'info',
         text: reason || `Conditions shifting at ${trackName} — pit wall watching the radar closely!`,
+      }
+    }
+
+    case 'FASTEST_LAP': {
+      const aidTag = drsActive && freshTire
+        ? 'aided by DRS and fresh rubber'
+        : drsActive
+          ? 'with DRS wide open'
+          : freshTire
+            ? `on fresh ${tireName} tires`
+            : `on ${tireName} tires`
+      const sectorNote =
+        purpleCount === 3
+          ? ' — three purple sectors across the board!'
+          : purpleCount === 0
+            ? ' — without a single purple sector, combining clean pace across all three sectors!'
+            : ` (${purpleCount} purple sector${purpleCount > 1 ? 's' : ''})!`
+      return {
+        speaker: purpleCount === 0 ? COMMENTATORS.brundle : COMMENTATORS.crofty,
+        tone: 'hype',
+        text: `PURPLE TIME! ${driverName} clocks a new Fastest Lap of ${lapTime} on Lap ${lap} ${aidTag}${sectorNote}`,
       }
     }
 

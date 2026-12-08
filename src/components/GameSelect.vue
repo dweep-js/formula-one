@@ -4,7 +4,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 const props = defineProps({
   modelValue: { type: [String, Number], default: '' },
   options: { type: Array, default: () => [] },
-  placeholder: { type: String, default: 'Select...' },
+  placeholder: { type: String, default: 'Select' },
   ariaLabel: { type: String, default: '' },
   compact: { type: Boolean, default: false },
   disabled: { type: Boolean, default: false },

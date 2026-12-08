@@ -1,32 +1,36 @@
-/* Catppuccin Mocha palette + BeerCSS variable overrides */
+/* Unslop: pit-wall palette. One asphalt-graphite ramp, one amber accent,
+   and a few toned signal colors that only carry meaning (flag, tire, sector, team). */
 :root,
 body.dark {
-  --ctp-rosewater: #f5e0dc;
-  --ctp-flamingo: #f2cdcd;
-  --ctp-pink: #f5c2e7;
-  --ctp-mauve: #cba6f7;
-  --ctp-red: #f38ba8;
-  --ctp-maroon: #eba0ac;
-  --ctp-peach: #fab387;
-  --ctp-yellow: #f9e2af;
-  --ctp-green: #a6e3a1;
-  --ctp-teal: #94e2d5;
-  --ctp-sky: #89dceb;
-  --ctp-sapphire: #74c7ec;
-  --ctp-blue: #89b4fa;
-  --ctp-lavender: #b4befe;
-  --ctp-text: #cdd6f4;
-  --ctp-subtext1: #bac2de;
-  --ctp-subtext0: #a6adc8;
-  --ctp-overlay2: #9399b2;
-  --ctp-overlay1: #7f849c;
-  --ctp-overlay0: #6c7086;
-  --ctp-surface2: #585b70;
-  --ctp-surface1: #45475a;
-  --ctp-surface0: #313244;
-  --ctp-base: #1e1e2e;
-  --ctp-mantle: #181825;
-  --ctp-crust: #11111b;
+  /* Asphalt graphite ramp */
+  --ctp-crust: #0b0b0c;
+  --ctp-mantle: #101011;
+  --ctp-base: #161617;
+  --ctp-surface0: #1e1e20;
+  --ctp-surface1: #28282b;
+  --ctp-surface2: #38383c;
+  --ctp-overlay0: #4f4f54;
+  --ctp-overlay1: #636368;
+  --ctp-overlay2: #7a7a80;
+  --ctp-subtext0: #8e8e93;
+  --ctp-subtext1: #b3b3b7;
+  --ctp-text: #eaeaeb;
+
+  /* Accent and toned signal colors */
+  --ctp-rosewater: #eaeaeb;
+  --ctp-flamingo: #b3b3b7;
+  --ctp-pink: #f2a33c;
+  --ctp-mauve: #b48ef0;
+  --ctp-red: #e05252;
+  --ctp-maroon: #c46a6a;
+  --ctp-peach: #f2a33c;
+  --ctp-yellow: #d9a441;
+  --ctp-green: #4cc38a;
+  --ctp-teal: #4fa79b;
+  --ctp-sky: #6fa8d6;
+  --ctp-sapphire: #5b9dd9;
+  --ctp-blue: #5b9dd9;
+  --ctp-lavender: #9aa7c7;
 
   /* Unslop: Consistent spacing scale (4px grid) */
   --space-1: 4px;
@@ -35,11 +39,15 @@ body.dark {
   --space-4: 16px;
   --space-5: 20px;
   --space-6: 24px;
+  --space-7: 28px;
   --space-8: 32px;
+  --space-9: 36px;
   --space-10: 40px;
+  --space-11: 44px;
   --space-12: 48px;
 
-  /* Unslop: Consistent radius scale */
+  /* Unslop: Consistent radius scale (nested: inner = outer - padding, min 4px) */
+  --radius-xs: 2px;
   --radius-sm: 4px;
   --radius-md: 8px;
   --radius-lg: 12px;
@@ -54,26 +62,26 @@ body.dark {
   --text-2xl: 1.25rem;   /* 20px */
   --text-3xl: 1.5rem;    /* 24px */
 
-  /* BeerCSS theme tokens mapped to Catppuccin Mocha Rose-Red */
-  --primary: var(--ctp-red);
-  --on-primary: var(--ctp-crust);
-  --primary-container: #38212b;
-  --on-primary-container: var(--ctp-rosewater);
+  /* BeerCSS theme tokens: amber pit-wall accent on asphalt graphite */
+  --primary: var(--ctp-peach);
+  --on-primary: #1a1206;
+  --primary-container: #33240f;
+  --on-primary-container: #f7c98b;
 
-  --secondary: var(--ctp-rosewater);
-  --on-secondary: var(--ctp-crust);
-  --secondary-container: #2e1f27;
-  --on-secondary-container: var(--ctp-red);
+  --secondary: var(--ctp-surface1);
+  --on-secondary: var(--ctp-text);
+  --secondary-container: #222225;
+  --on-secondary-container: var(--ctp-text);
 
   --tertiary: var(--ctp-maroon);
-  --on-tertiary: var(--ctp-crust);
+  --on-tertiary: #1a0b0b;
   --tertiary-container: var(--ctp-surface0);
-  --on-tertiary-container: var(--ctp-rosewater);
+  --on-tertiary-container: var(--ctp-text);
 
   --error: var(--ctp-red);
-  --on-error: var(--ctp-crust);
-  --error-container: #3d2231;
-  --on-error-container: var(--ctp-red);
+  --on-error: #1a0b0b;
+  --error-container: #33191a;
+  --on-error-container: #f0a0a0;
 
   --background: var(--ctp-mantle);
   --on-background: var(--ctp-text);
@@ -118,24 +126,21 @@ body {
 
 .f1-display {
   font-family: 'Chakra Petch', 'Titillium Web', 'Bahnschrift', sans-serif;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  font-style: italic;
+  letter-spacing: 0;
   overflow-wrap: anywhere;
   max-width: 100%;
 }
 
 .ctp-card {
   background-color: var(--ctp-base) !important;
-  border: 1px solid #352732;
-  border-top: 2px solid var(--ctp-red);
-  border-radius: 0.35rem;
+  border: 1px solid rgba(234, 234, 235, 0.08);
+  border-radius: var(--radius-lg);
 }
 
 .ctp-crust {
   background-color: var(--ctp-mantle) !important;
-  border: 1px solid var(--ctp-surface0);
-  border-radius: 0.3rem;
+  border: 1px solid rgba(234, 234, 235, 0.08);
+  border-radius: var(--radius-md);
 }
 
 .ctp-muted {
@@ -169,9 +174,8 @@ body {
   min-height: 300px;
   overflow: hidden;
   background: #06070c;
-  border: 1px solid #262938;
-  border-top: 2px solid var(--ctp-red);
-  border-radius: 12px;
+  border: 1px solid rgba(234, 234, 235, 0.08);
+  border-radius: var(--radius-lg);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
   cursor: pointer;
   isolation: isolate;
@@ -182,8 +186,7 @@ body {
   display: block;
 }
 .track-stage.wet {
-  box-shadow: inset 0 0 36px rgba(137, 180, 250, 0.22);
-  border-color: var(--ctp-blue);
+  border-color: rgba(91, 157, 217, 0.45);
 }
 
 .track-stage svg.track-overlay-3d {
@@ -214,7 +217,7 @@ body {
   background: repeating-conic-gradient(
     from 0deg at 50% 54%,
     transparent 0deg,
-    rgba(245, 224, 220, 0.045) 1.2deg,
+    rgba(234, 234, 235, 0.045) 1.2deg,
     transparent 2.4deg
   );
   mask-image: radial-gradient(ellipse at 50% 54%, transparent 26%, #000 78%);
@@ -222,21 +225,19 @@ body {
 
 .regional-banner {
   position: absolute;
-  top: 0.48rem;
-  left: 0.6rem;
-  right: 2.85rem;
+  top: 8px;
+  left: 8px;
+  right: 44px;
   z-index: 5;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.55rem;
-  padding: 0.28rem 0.62rem;
-  border-radius: 7px;
-  background: linear-gradient(90deg, rgba(14, 15, 23, 0.9) 0%, rgba(22, 23, 35, 0.76) 65%, rgba(14, 15, 23, 0.88) 100%);
-  border: 1px solid rgba(205, 214, 244, 0.16);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(7px);
-  font-size: 0.67rem;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(16, 16, 17, 0.92);
+  border: 1px solid rgba(234, 234, 235, 0.1);
+  font-size: 0.875rem;
   color: var(--ctp-text);
   pointer-events: none;
   flex-wrap: wrap;
@@ -245,14 +246,14 @@ body {
 .regional-banner-left {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 8px;
   min-width: 0;
 }
 
 .regional-track-link {
   pointer-events: auto;
   cursor: pointer;
-  transition: color 0.15s ease;
+  transition: color 0.15s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .regional-track-link:hover {
@@ -277,23 +278,23 @@ body {
 
 .regional-badge-sub {
   color: var(--ctp-subtext0);
-  font-size: 0.63rem;
+  font-size: 0.875rem;
 }
 
 .regional-banner-right {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 6px;
 }
 
 .regional-elev-pill {
-  padding: 0.08rem 0.36rem;
+  padding: 2px 6px;
   border-radius: 4px;
-  background: rgba(137, 180, 250, 0.14);
-  border: 1px solid rgba(137, 180, 250, 0.3);
-  color: #89b4fa;
-  font-size: 0.61rem;
-  font-weight: 700;
+  background: rgba(91, 157, 217, 0.14);
+  border: 1px solid rgba(91, 157, 217, 0.3);
+  color: var(--ctp-blue);
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 
 .cockpit-halo-overlay {
@@ -328,7 +329,7 @@ body {
 .cockpit-wheel-hud {
   position: absolute;
   left: 50%;
-  bottom: 2.25rem;
+  bottom: 36px;
   transform: translateX(-50%);
   z-index: 4;
   pointer-events: none;
@@ -353,10 +354,10 @@ body {
   z-index: 1;
   width: 194px;
   margin-top: -4px;
-  padding: 0.28rem 0.48rem 0.34rem;
+  padding: 4px 8px 6px;
   border-radius: 6px;
   background: rgba(9, 11, 18, 0.96);
-  border: 1px solid rgba(137, 180, 250, 0.28);
+  border: 1px solid rgba(91, 157, 217, 0.28);
   box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.85);
 }
 
@@ -364,42 +365,39 @@ body {
   display: grid;
   grid-template-columns: repeat(12, 1fr);
   gap: 2.5px;
-  margin-bottom: 0.24rem;
+  margin-bottom: 4px;
 }
 
 .cockpit-rpm-led {
   height: 4px;
   border-radius: 50%;
-  background: rgba(88, 91, 112, 0.38);
+  background: rgba(56, 56, 60, 0.38);
 }
 
 .cockpit-rpm-led.active.green {
-  background: #a6e3a1;
-  box-shadow: 0 0 6px #a6e3a1;
+  background: var(--ctp-green);
 }
 
 .cockpit-rpm-led.active.red {
-  background: #f38ba8;
-  box-shadow: 0 0 6px #f38ba8;
+  background: var(--ctp-red);
 }
 
 .cockpit-rpm-led.active.blue {
-  background: #89b4fa;
-  box-shadow: 0 0 6px #89b4fa;
+  background: var(--ctp-blue);
 }
 
 .cockpit-wheel-grid {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  gap: 0.38rem;
+  gap: 6px;
 }
 
 .cockpit-metric-col {
   display: flex;
   flex-direction: column;
-  gap: 0.14rem;
-  font-size: 0.56rem;
+  gap: 2px;
+  font-size: 0.875rem;
   color: var(--ctp-subtext1);
 }
 
@@ -409,89 +407,89 @@ body {
   align-items: center;
   justify-content: center;
   min-width: 44px;
-  padding: 0.1rem 0.32rem;
+  padding: 2px 6px;
   border-radius: 4px;
   background: rgba(17, 18, 29, 0.95);
-  border: 1px solid rgba(137, 180, 250, 0.35);
+  border: 1px solid rgba(91, 157, 217, 0.35);
 }
 
 .cockpit-gear-val {
-  font-size: 1.08rem;
-  font-weight: 800;
+  font-size: 0.875rem;
+  font-weight: 600;
   line-height: 1;
   color: var(--ctp-text);
 }
 
 .cockpit-speed-val {
-  font-size: 0.6rem;
-  font-weight: 700;
-  color: #89b4fa;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ctp-blue);
 }
 
 .cockpit-pedal-bars {
   display: flex;
   align-items: center;
-  gap: 0.2rem;
+  gap: 4px;
 }
 
 .cockpit-bar-track {
   flex: 1;
   height: 4px;
   border-radius: 2px;
-  background: rgba(69, 71, 90, 0.5);
+  background: rgba(40, 40, 43, 0.5);
   overflow: hidden;
 }
 
 .cockpit-bar-fill-thr {
   height: 100%;
-  background: #a6e3a1;
+  background: var(--ctp-green);
 }
 
 .cockpit-bar-fill-brk {
   height: 100%;
-  background: #f38ba8;
+  background: var(--ctp-red);
 }
 
 .cockpit-bar-fill-ers {
   height: 100%;
-  background: #f9e2af;
+  background: var(--ctp-yellow);
 }
 
 .cockpit-drs-pill {
   display: inline-block;
-  padding: 0.04rem 0.24rem;
-  border-radius: 3px;
-  font-size: 0.55rem;
-  font-weight: 700;
-  background: rgba(69, 71, 90, 0.5);
+  padding: 2px 4px;
+  border-radius: 4px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  background: rgba(40, 40, 43, 0.5);
   color: var(--ctp-subtext0);
 }
 
 .cockpit-drs-pill.active {
-  background: rgba(166, 227, 161, 0.22);
-  color: #a6e3a1;
-  border: 1px solid rgba(166, 227, 161, 0.55);
+  background: rgba(76, 195, 138, 0.22);
+  color: var(--ctp-green);
+  border: 1px solid rgba(76, 195, 138, 0.55);
 }
 
 .track-hud-bar {
   position: absolute;
-  left: 0.65rem;
-  right: 0.65rem;
-  bottom: 0.45rem;
+  left: 12px;
+  right: 12px;
+  bottom: 8px;
   z-index: 5;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.45rem;
+  gap: 8px;
   pointer-events: none;
-  font-size: 0.74rem;
+  font-size: 0.875rem;
   color: var(--ctp-subtext1);
 }
 
 .track-hud-group {
   display: flex;
   align-items: center;
-  gap: 0.32rem;
+  gap: 6px;
   min-width: 0;
   flex-wrap: nowrap;
 }
@@ -531,70 +529,23 @@ body {
   justify-content: center;
   width: 40px;
   min-width: 40px;
-  padding: 0.14rem 0.28rem;
-  border-radius: 3px;
+  padding: 2px 4px;
+  border-radius: 4px;
   font-family: 'Chakra Petch', ui-monospace, monospace;
-  font-weight: 800;
-  font-size: 0.72rem;
-  letter-spacing: 0.06em;
+  font-weight: 600;
+  font-size: 0.875rem;
+  letter-spacing: 0.02em;
   line-height: 1.1;
   flex-shrink: 0;
   cursor: pointer;
-  border: 1px solid rgba(17, 17, 27, 0.7);
+  border: 1px solid rgba(11, 11, 12, 0.7);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .team-tla-badge.seat2 {
-  box-shadow: inset 3px 0 0 rgba(17, 17, 27, 0.65);
-}
-
-@keyframes tireWheelSpin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes tireCliffPulse {
-  0%, 100% {
-    opacity: 0.4;
-    box-shadow: 0 0 0 0 rgba(243, 139, 168, 0.6);
-  }
-  50% {
-    opacity: 1;
-    box-shadow: 0 0 8px 2px rgba(243, 139, 168, 0.8);
-  }
-}
-
-@keyframes podiumGlow {
-  0%, 100% {
-    box-shadow: 0 0 0 0 rgba(249, 226, 175, 0.4);
-  }
-  50% {
-    box-shadow: 0 0 16px 4px rgba(249, 226, 175, 0.6);
-  }
-}
-
-@keyframes positionChange {
-  0% {
-    background-color: rgba(243, 139, 168, 0.15);
-  }
-  100% {
-    background-color: transparent;
-  }
-}
-
-@keyframes drsFlash {
-  0%, 100% {
-    opacity: 0.9;
-  }
-  50% {
-    opacity: 1;
-  }
+  box-shadow: inset 3px 0 0 rgba(11, 11, 12, 0.65);
 }
 
 button.tire-wheel-btn,
@@ -620,7 +571,7 @@ button.tire-wheel-btn,
   flex-shrink: 0 !important;
   cursor: pointer;
   overflow: hidden;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+  transition: border-color 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, background-color 0.18s ease;
 }
 
 button.tire-wheel-btn::after,
@@ -636,7 +587,7 @@ button.tire-wheel-btn:active,
 .tire-wheel-btn:focus,
 .tire-wheel-btn:focus-visible,
 .tire-wheel-btn:active {
-  border-radius: 4px !important;
+  border-radius: var(--radius-md) !important;
   padding: 0 !important;
 }
 
@@ -654,14 +605,9 @@ button.tire-wheel-btn:active,
 
 button.tire-wheel-btn.active,
 .tire-wheel-btn.active {
-  border-radius: 4px !important;
-  border-color: var(--ctp-red) !important;
-  background-color: rgba(243, 139, 168, 0.14) !important;
-  box-shadow: 0 0 0 2px rgba(243, 139, 168, 0.35) !important;
-}
-
-.tire-wheel-btn.active img {
-  animation: tireWheelSpin 2.4s linear infinite;
+  border-radius: var(--radius-md) !important;
+  border-color: var(--ctp-peach) !important;
+  background-color: rgba(242, 163, 60, 0.12) !important;
 }
 
 .tire-icon-sm {
@@ -671,10 +617,10 @@ button.tire-wheel-btn.active,
 }
 
 .car-livery-stage {
-  background: linear-gradient(180deg, rgba(17, 17, 27, 0.7) 0%, rgba(49, 50, 68, 0.35) 100%);
+  background: var(--ctp-mantle);
   border: 1px solid var(--ctp-surface1);
-  border-radius: 0.35rem;
-  padding: 0.65rem;
+  border-radius: 12px;
+  padding: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -691,12 +637,12 @@ button.tire-wheel-btn.active,
 .race-log-box {
   background-color: var(--ctp-crust);
   border: 1px solid var(--ctp-surface1);
-  border-radius: 0.35rem;
+  border-radius: 12px;
   height: 220px;
   overflow-y: auto;
-  padding: 0.55rem 0.75rem;
+  padding: 8px 12px;
   font-family: 'Chakra Petch', ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   line-height: 1.4;
   contain: layout style;
 }
@@ -704,9 +650,9 @@ button.tire-wheel-btn.active,
 .log-row {
   display: flex;
   align-items: baseline;
-  gap: 0.65rem;
-  padding: 0.35rem 0.2rem;
-  border-bottom: 1px solid rgba(69, 71, 90, 0.32);
+  gap: 12px;
+  padding: 6px 4px;
+  border-bottom: 1px solid rgba(40, 40, 43, 0.32);
 }
 
 .log-row:last-child {
@@ -720,7 +666,7 @@ button.tire-wheel-btn.active,
   height: 100%;
   min-height: 0;
   overflow: hidden;
-  padding: 0.35rem 0.3rem 0.25rem;
+  padding: 6px 4px 4px;
   border-radius: 6px;
 }
 
@@ -728,15 +674,15 @@ button.tire-wheel-btn.active,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.45rem;
-  padding: 0.1rem 0.25rem 0.4rem;
+  gap: 8px;
+  padding: 2px 4px 6px;
   flex-shrink: 0;
 }
 
 .timing-aside-title-group {
   display: flex;
   align-items: baseline;
-  gap: 0.45rem;
+  gap: 8px;
   min-width: 0;
   flex-wrap: wrap;
 }
@@ -747,33 +693,33 @@ button.tire-wheel-btn.active,
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
-  padding: 0 0.2rem 0.25rem;
+  padding: 0 4px 4px;
 }
 
 .timing-item {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0.45rem;
-  padding: 0.28rem 0.48rem;
+  gap: 8px;
+  padding: 4px 8px;
   min-height: 30px;
-  border-radius: 5px;
-  margin-bottom: 0.22rem;
+  border-radius: 6px;
+  margin-bottom: 4px;
   background: var(--ctp-crust);
   border: 1px solid var(--ctp-surface0);
-  transition: background-color 0.12s ease, border-color 0.12s ease;
+  transition: background-color 0.12s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.12s ease;
   cursor: pointer;
 }
 
 .timing-item-left {
   display: flex;
   align-items: center;
-  gap: 0.42rem;
+  gap: 6px;
   min-width: 0;
 }
 
 .timing-driver-name {
-  font-size: 0.78rem;
+  font-size: 0.875rem;
   font-weight: 600;
   line-height: 1.2;
   white-space: nowrap;
@@ -786,12 +732,12 @@ button.tire-wheel-btn.active,
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 0.32rem;
+  gap: 6px;
   flex-shrink: 0;
 }
 
 .timing-gap {
-  font-size: 0.72rem;
+  font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
   min-width: 42px;
   text-align: right;
@@ -801,12 +747,12 @@ button.tire-wheel-btn.active,
 .timing-tire-group {
   display: flex;
   align-items: center;
-  gap: 0.26rem;
+  gap: 4px;
   flex-shrink: 0;
 }
 
 .tire-age-badge {
-  font-size: 0.64rem;
+  font-size: 0.875rem;
   color: var(--ctp-subtext1);
   min-width: 24px;
   text-align: right;
@@ -814,7 +760,7 @@ button.tire-wheel-btn.active,
 }
 
 .timing-item:hover {
-  background-color: rgba(243, 139, 168, 0.08);
+  background-color: rgba(224, 82, 82, 0.08);
 }
 
 .spectate-row {
@@ -822,31 +768,30 @@ button.tire-wheel-btn.active,
 }
 
 .spectate-row.spectating {
-  background-color: rgba(137, 220, 235, 0.12);
+  background-color: rgba(111, 168, 214, 0.12);
   box-shadow: inset 2px 0 0 var(--ctp-sky);
 }
 
 .spectate-telemetry {
   position: absolute;
-  top: 2.85rem;
-  right: 0.6rem;
+  top: 44px;
+  right: 8px;
   z-index: 6;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 0.38rem;
+  gap: 6px;
   max-width: calc(100% - 1.2rem);
-  padding: 0.28rem 0.5rem;
-  border-radius: 3px;
-  background: rgba(17, 17, 27, 0.85);
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: rgba(11, 11, 12, 0.85);
   border: 1px solid var(--ctp-surface1);
   color: var(--ctp-subtext0);
-  font-size: 0.68rem;
-  font-weight: 800;
+  font-size: 0.875rem;
+  font-weight: 600;
   letter-spacing: 0.03em;
   pointer-events: none;
-  backdrop-filter: blur(4px);
 }
 
 .spectate-telemetry .drs-on {
@@ -858,33 +803,32 @@ button.tire-wheel-btn.active,
 }
 
 .clickable-img:hover {
-  outline: 1px solid var(--ctp-red);
+  outline: 1px solid var(--ctp-peach);
+  outline-offset: 2px;
 }
 
 .podium-pill {
   display: flex;
   align-items: center;
-  gap: 0.55rem;
+  gap: 8px;
   min-height: 76px;
   min-width: 0;
-  padding: 0.35rem 0.65rem;
-  border-radius: 0.3rem;
+  padding: 8px 12px;
+  border-radius: var(--radius-lg);
   background-color: var(--ctp-base);
-  border: 1px solid var(--ctp-surface1);
-  border-left: 3px solid var(--ctp-red);
+  border: 1px solid rgba(234, 234, 235, 0.08);
 }
 
 .stat-num-btn {
-  background: rgba(17, 17, 27, 0.88) !important;
+  background: rgba(11, 11, 12, 0.88) !important;
   color: var(--ctp-rosewater) !important;
   border: 1px solid var(--ctp-surface2) !important;
-  border-bottom: 1.5px dashed var(--ctp-red) !important;
-  border-radius: 5px !important;
-  padding: 0.1rem 0.5rem !important;
+  border-radius: var(--radius-sm) !important;
+  padding: 2px 8px !important;
   min-height: 24px !important;
   height: auto !important;
-  font-size: 0.78rem !important;
-  font-weight: 800 !important;
+  font-size: 0.875rem !important;
+  font-weight: 600 !important;
   cursor: text;
 }
 
@@ -896,13 +840,13 @@ button.tire-wheel-btn.active,
 .stat-num-input {
   width: 60px;
   height: 24px;
-  padding: 0.05rem 0.35rem;
+  padding: 2px 6px;
   background: var(--ctp-crust);
   color: var(--ctp-rosewater);
   border: 1.5px solid var(--ctp-red);
-  border-radius: 5px;
-  font-size: 0.78rem;
-  font-weight: 800;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  font-weight: 600;
   text-align: right;
   appearance: textfield;
   -moz-appearance: textfield;
@@ -922,8 +866,8 @@ button.tire-wheel-btn.active,
   color: var(--ctp-text);
   border: 1px solid var(--ctp-surface2);
   border-radius: 6px;
-  padding: 0.38rem 0.55rem;
-  font-size: 0.8rem;
+  padding: 6px 8px;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 
@@ -952,15 +896,15 @@ button.tire-wheel-btn.active,
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
-  gap: 0.45rem;
+  gap: 8px;
   background: var(--ctp-crust) !important;
   color: var(--ctp-text) !important;
   border: 1px solid var(--ctp-surface2) !important;
   border-radius: 4px !important;
-  padding: 0.38rem 0.6rem !important;
+  padding: 6px 8px !important;
   min-height: 36px !important;
   height: auto !important;
-  font-size: 0.8rem !important;
+  font-size: 0.875rem !important;
   font-weight: 500 !important;
   text-align: left;
   cursor: pointer;
@@ -970,9 +914,9 @@ button.tire-wheel-btn.active,
 }
 
 .game-select.compact .game-select-trigger {
-  padding: 0.24rem 0.5rem !important;
+  padding: 4px 8px !important;
   min-height: 32px !important;
-  font-size: 0.78rem !important;
+  font-size: 0.875rem !important;
 }
 
 .game-select.open .game-select-trigger,
@@ -984,7 +928,7 @@ button.tire-wheel-btn.active,
 .game-select-value {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 6px;
   min-width: 0;
   flex: 1;
   overflow: hidden;
@@ -1004,8 +948,8 @@ button.tire-wheel-btn.active,
 }
 
 .game-select-badge {
-  font-size: 0.68rem;
-  padding: 0.05rem 0.34rem;
+  font-size: 0.875rem;
+  padding: 2px 6px;
   border-radius: 4px;
   background: var(--ctp-surface0);
   color: var(--ctp-subtext1);
@@ -1014,7 +958,7 @@ button.tire-wheel-btn.active,
 }
 
 .game-select-arrow {
-  transition: transform 0.15s ease;
+  transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1);
   color: var(--ctp-subtext0);
   flex-shrink: 0;
 }
@@ -1028,20 +972,19 @@ button.tire-wheel-btn.active,
   position: absolute;
   top: calc(100% + 4px);
   left: 0;
-  right: 0;
   min-width: 100%;
-  max-width: calc(100vw - 2rem);
-  max-height: 240px;
+  max-width: min(420px, calc(100vw - 2rem));
+  max-height: 280px;
   overflow-y: auto;
   z-index: 980;
   background: var(--ctp-base);
   border: 1px solid var(--ctp-surface2);
-  border-radius: 6px;
-  padding: 0.25rem;
+  border-radius: var(--radius-md);
+  padding: 4px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
   display: flex;
   flex-direction: column;
-  gap: 0.1rem;
+  gap: 2px;
 }
 
 .game-select-option {
@@ -1049,15 +992,15 @@ button.tire-wheel-btn.active,
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
-  gap: 0.4rem;
+  gap: 6px;
   background: transparent !important;
   color: var(--ctp-text) !important;
   border: none !important;
   border-radius: 4px !important;
-  padding: 0.38rem 0.52rem !important;
+  padding: 6px 8px !important;
   min-height: 32px !important;
   height: auto !important;
-  font-size: 0.78rem !important;
+  font-size: 0.875rem !important;
   font-weight: 500 !important;
   text-align: left;
   cursor: pointer;
@@ -1069,7 +1012,7 @@ button.tire-wheel-btn.active,
 }
 
 .game-select-option.active {
-  background: rgba(243, 139, 168, 0.14) !important;
+  background: rgba(224, 82, 82, 0.14) !important;
   color: var(--ctp-rosewater) !important;
   font-weight: 600 !important;
 }
@@ -1077,7 +1020,7 @@ button.tire-wheel-btn.active,
 .game-select-opt-main {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -1094,14 +1037,14 @@ button.tire-wheel-btn.active,
 }
 
 .game-select-opt-sub {
-  font-size: 0.66rem;
+  font-size: 0.875rem;
   color: var(--ctp-subtext0);
 }
 
 .game-select-opt-right {
   display: flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: 4px;
   flex-shrink: 0;
 }
 
@@ -1111,26 +1054,26 @@ button.tire-wheel-btn.active,
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
-  margin-bottom: 0.75rem;
+  gap: 8px;
+  margin-bottom: 12px;
 }
 
 .cal-header-title {
   display: flex;
   align-items: baseline;
-  gap: 0.55rem;
+  gap: 8px;
 }
 
 .cal-header-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem;
+  gap: 6px;
 }
 
 .cal-import-box {
-  margin-bottom: 0.75rem;
-  padding: 0.65rem;
+  margin-bottom: 12px;
+  padding: 12px;
   background: var(--ctp-mantle);
   border: 1px solid var(--ctp-surface0);
   border-radius: 6px;
@@ -1139,24 +1082,24 @@ button.tire-wheel-btn.active,
 .cal-import-actions {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 8px;
 }
 
 .cal-add-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0.75rem;
+  gap: 8px;
+  margin-bottom: 12px;
 }
 
 .cal-list-header {
   display: grid;
   grid-template-columns: 34px minmax(180px, 1.5fr) 76px 178px 70px 68px 168px;
   align-items: center;
-  gap: 0.55rem;
-  padding: 0.4rem 0.65rem;
-  font-size: 0.72rem;
+  gap: 8px;
+  padding: 6px 12px;
+  font-size: 0.875rem;
   font-weight: 600;
   border-bottom: 1px solid var(--ctp-surface1);
 }
@@ -1164,35 +1107,39 @@ button.tire-wheel-btn.active,
 .cal-rounds-list {
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
-  margin-top: 0.35rem;
+  gap: 4px;
+  margin-top: 6px;
   min-width: 0;
   max-width: 100%;
 }
 
 .cal-round-card {
+  --_round: var(--radius-lg);
   display: grid;
   grid-template-columns: 34px minmax(180px, 1.5fr) 76px 178px 70px 68px 168px;
   align-items: center;
-  gap: 0.55rem;
-  padding: 0.45rem 0.65rem;
+  gap: 8px;
+  padding: 8px 12px;
   border: 1px solid var(--ctp-surface0);
-  border-radius: 6px;
+  border-radius: var(--radius-lg);
   background: var(--ctp-mantle);
-  transition: background-color 0.12s ease, border-color 0.12s ease;
+  transition: background-color 0.12s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.12s cubic-bezier(0.22, 1, 0.36, 1);
   min-width: 0;
   max-width: 100%;
 }
 
+.cal-round-card [class*='-round'] {
+  --_round: 0;
+}
+
 .cal-round-card:hover {
-  background: rgba(49, 50, 68, 0.45);
+  background: rgba(30, 30, 32, 0.45);
   border-color: var(--ctp-surface1);
 }
 
 .cal-round-card.active {
-  background: rgba(243, 139, 168, 0.08);
-  border-color: rgba(243, 139, 168, 0.35);
-  border-left: 3px solid var(--ctp-red);
+  background: rgba(242, 163, 60, 0.06);
+  border-color: rgba(242, 163, 60, 0.4);
 }
 
 .cal-round-top,
@@ -1201,19 +1148,18 @@ button.tire-wheel-btn.active,
 }
 
 .cal-round-num {
-  font-size: 0.76rem;
-  font-weight: 700;
+  font-size: 0.875rem;
+  font-weight: 600;
   color: var(--ctp-subtext1);
   text-align: center;
 }
 
 .cal-round-card.active .cal-round-num {
-  color: var(--ctp-red);
+  color: var(--ctp-peach);
 }
 
 .cal-round-circuit {
   min-width: 0;
-  overflow: hidden;
 }
 
 .cal-ctrl-btn,
@@ -1221,34 +1167,42 @@ button.tire-wheel-btn.active,
 .cal-date-btn,
 .cal-laps-pill,
 .cal-icon-btn,
-.cal-race-btn {
-  border-radius: 4px !important;
+.cal-race-btn,
+.cal-rain-pill {
+  border-radius: var(--radius-md) !important;
   min-height: 36px !important;
   height: 36px !important;
 }
 
+.cal-rain-pill {
+  border-radius: var(--radius-sm) !important;
+  min-height: 24px !important;
+  height: 24px !important;
+  padding: 0 6px !important;
+}
+
 .cal-round-card .game-select.compact .game-select-trigger,
 .cal-add-bar .game-select-trigger {
-  border-radius: 4px !important;
+  border-radius: var(--radius-md) !important;
   min-height: 36px !important;
   height: 36px !important;
 }
 
 .cal-format-pill {
   width: 100%;
-  padding: 0 0.5rem !important;
+  padding: 0 8px !important;
   margin: 0 !important;
-  font-size: 0.72rem !important;
+  font-size: 0.875rem !important;
   font-weight: 600 !important;
 }
 
 .cal-date-btn {
   width: 100%;
   justify-content: flex-start !important;
-  gap: 0.34rem !important;
-  padding: 0 0.55rem !important;
+  gap: 6px !important;
+  padding: 0 8px !important;
   margin: 0 !important;
-  font-size: 0.74rem !important;
+  font-size: 0.875rem !important;
   white-space: nowrap;
 }
 
@@ -1256,11 +1210,11 @@ button.tire-wheel-btn.active,
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 0.2rem;
+  gap: 4px;
   background: var(--ctp-crust);
   border: 1px solid var(--ctp-surface2);
-  padding: 0 0.45rem;
-  font-size: 0.76rem;
+  padding: 0 8px;
+  font-size: 0.875rem;
 }
 
 .cal-laps-input {
@@ -1269,7 +1223,7 @@ button.tire-wheel-btn.active,
   color: var(--ctp-text);
   border: none;
   text-align: right;
-  font-size: 0.76rem;
+  font-size: 0.875rem;
   font-weight: 600;
   padding: 0;
   appearance: textfield;
@@ -1283,8 +1237,8 @@ button.tire-wheel-btn.active,
 .cal-rain-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.22rem;
-  font-size: 0.74rem;
+  gap: 4px;
+  font-size: 0.875rem;
   color: var(--ctp-subtext0);
   white-space: nowrap;
 }
@@ -1293,7 +1247,7 @@ button.tire-wheel-btn.active,
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 0.28rem;
+  gap: 4px;
 }
 
 .cal-icon-btn {
@@ -1308,9 +1262,9 @@ button.tire-wheel-btn.active,
 }
 
 .cal-race-btn {
-  padding: 0 0.65rem !important;
+  padding: 0 12px !important;
   margin: 0 !important;
-  font-size: 0.74rem !important;
+  font-size: 0.875rem !important;
   white-space: nowrap;
 }
 
@@ -1318,14 +1272,14 @@ button.tire-wheel-btn.active,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.4rem;
-  margin-bottom: 0.5rem;
+  gap: 6px;
+  margin-bottom: 8px;
 }
 
 .cal-nav-selects {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 6px;
   flex: 1;
   min-width: 0;
 }
@@ -1345,14 +1299,14 @@ button.tire-wheel-btn.active,
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
-  margin-top: 0.65rem;
+  gap: 8px;
+  margin-top: 12px;
 }
 
 .cal-modal-dates {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 6px;
   flex: 1;
   min-width: 0;
 }
@@ -1360,13 +1314,13 @@ button.tire-wheel-btn.active,
 .cal-grid-weekdays {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  gap: 0.25rem;
+  gap: 4px;
   text-align: center;
-  font-size: 0.72rem;
+  font-size: 0.875rem;
   font-weight: 600;
   color: var(--ctp-subtext0);
-  margin-bottom: 0.35rem;
-  padding: 0.35rem 0;
+  margin-bottom: 6px;
+  padding: 6px 0;
   border-bottom: 1px solid var(--ctp-surface0);
 }
 
@@ -1377,7 +1331,7 @@ button.tire-wheel-btn.active,
 .cal-grid-days {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  gap: 0.25rem;
+  gap: 4px;
 }
 
 .cal-day-pad {
@@ -1392,16 +1346,16 @@ button.tire-wheel-btn.active,
   justify-content: center;
   height: 42px !important;
   min-height: 42px !important;
-  padding: 0.15rem !important;
+  padding: 2px !important;
   margin: 0 !important;
   border-radius: 4px !important;
   background: transparent !important;
   color: var(--ctp-text) !important;
   border: 1px solid transparent !important;
-  font-size: 0.82rem !important;
+  font-size: 0.875rem !important;
   font-weight: 600 !important;
   cursor: pointer;
-  transition: background-color 0.12s ease, border-color 0.12s ease;
+  transition: background-color 0.12s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.12s ease;
 }
 
 .cal-day-btn.weekend {
@@ -1414,8 +1368,8 @@ button.tire-wheel-btn.active,
 }
 
 .cal-day-btn.in-range {
-  background: rgba(243, 139, 168, 0.14) !important;
-  border-color: rgba(243, 139, 168, 0.32) !important;
+  background: rgba(224, 82, 82, 0.14) !important;
+  border-color: rgba(224, 82, 82, 0.32) !important;
   color: var(--ctp-rosewater) !important;
 }
 
@@ -1427,11 +1381,11 @@ button.tire-wheel-btn.active,
 }
 
 .cal-day-tag {
-  font-size: 0.54rem;
+  font-size: 0.875rem;
   line-height: 1.05;
   color: var(--ctp-blue);
-  font-weight: 700;
-  margin-top: 0.08rem;
+  font-weight: 600;
+  margin-top: 2px;
 }
 
 .cal-day-btn.is-start .cal-day-tag,
@@ -1444,18 +1398,18 @@ button.tire-wheel-btn.active,
   color: var(--ctp-text);
   border: 1px solid var(--ctp-surface2);
   border-radius: 4px;
-  padding: 0.26rem 0.45rem;
-  font-size: 0.74rem;
+  padding: 4px 8px;
+  font-size: 0.875rem;
 }
 
 .track-fullscreen-btn {
   position: absolute;
-  top: 0.45rem;
-  right: 0.45rem;
+  top: 8px;
+  right: 8px;
   z-index: 6;
   background: rgba(14, 15, 23, 0.9) !important;
   color: var(--ctp-rosewater) !important;
-  border-color: rgba(243, 139, 168, 0.45) !important;
+  border-color: rgba(224, 82, 82, 0.45) !important;
   width: 30px !important;
   min-width: 30px !important;
   height: 30px !important;
@@ -1465,19 +1419,18 @@ button.tire-wheel-btn.active,
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  backdrop-filter: blur(6px);
 }
 
 .f1-race-view {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 12px;
 }
 
 .f1-race-fullscreen-shell {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 12px;
 }
 
 .f1-race-fullscreen-shell.is-fullscreen,
@@ -1491,10 +1444,10 @@ button.tire-wheel-btn.active,
   box-sizing: border-box;
   z-index: 950;
   background: #06070c;
-  padding: 0.65rem;
+  padding: 12px;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
-  gap: 0.6rem;
+  gap: 8px;
   overflow: hidden;
 }
 
@@ -1516,8 +1469,8 @@ button.tire-wheel-btn.active,
 
 .f1-race-fullscreen-shell.is-fullscreen .spectate-telemetry,
 .f1-race-fullscreen-shell:fullscreen .spectate-telemetry {
-  top: 0.45rem;
-  right: 2.85rem;
+  top: 8px;
+  right: 44px;
   max-width: calc(100% - 3.3rem);
 }
 
@@ -1538,7 +1491,7 @@ button.tire-wheel-btn.active,
 .timing-aside .standings-scroll {
   flex: 1;
   overflow-y: auto;
-  padding-right: 0.2rem;
+  padding-right: 4px;
 }
 
 .timing-item:hover {
@@ -1547,7 +1500,7 @@ button.tire-wheel-btn.active,
 }
 
 .timing-item.spectating {
-  background: rgba(243, 139, 168, 0.15);
+  background: rgba(224, 82, 82, 0.15);
   border-color: var(--ctp-red);
 }
 
@@ -1571,9 +1524,9 @@ button.tire-wheel-btn.active,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.32rem 0.15rem;
-  border-bottom: 1px solid rgba(69, 71, 90, 0.35);
-  font-size: 0.84rem;
+  padding: 6px 2px;
+  border-bottom: 1px solid rgba(40, 40, 43, 0.35);
+  font-size: 0.875rem;
 }
 
 .stat-row:last-child {
@@ -1581,9 +1534,9 @@ button.tire-wheel-btn.active,
 }
 
 .slider-field {
-  margin-bottom: 0.6rem;
-  padding: 0.45rem 0.6rem;
-  background: rgba(17, 17, 27, 0.55);
+  margin-bottom: 8px;
+  padding: 8px 8px;
+  background: rgba(11, 11, 12, 0.55);
   border: 1px solid var(--ctp-surface0);
   border-radius: 6px;
 }
@@ -1592,9 +1545,9 @@ button.tire-wheel-btn.active,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 0.78rem;
+  font-size: 0.875rem;
   font-weight: 600;
-  margin-bottom: 0.4rem;
+  margin-bottom: 6px;
 }
 
 .standings-scroll {
@@ -1604,10 +1557,10 @@ button.tire-wheel-btn.active,
 
 .status-badge {
   display: inline-block;
-  padding: 0.08rem 0.4rem;
-  border-radius: 0.2rem;
-  font-size: 0.68rem;
-  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.875rem;
+  font-weight: 600;
   letter-spacing: 0.04em;
 }
 
@@ -1617,7 +1570,7 @@ button.tire-wheel-btn.active,
   width: 30px;
   object-fit: contain;
   flex-shrink: 0;
-  margin-left: 0.2rem;
+  margin-left: 4px;
   image-rendering: -webkit-optimize-contrast;
 }
 
@@ -1634,12 +1587,12 @@ button.tire-wheel-btn.active,
 }
 
 .f1-hero-title {
-  font-size: 1.25rem;
+  font-size: 0.875rem;
   line-height: 1.22;
 }
 
 .f1-section-h2 {
-  font-size: 1rem;
+  font-size: 0.875rem;
   line-height: 1.25;
 }
 
@@ -1650,7 +1603,7 @@ button.tire-wheel-btn.active,
   max-width: 100%;
 }
 
-/* Sharp F1 square geometry instead of circled/pill buttons across all controls */
+/* Radius by role: controls 8, tags 4, cards 12, panels 16 */
 button,
 .button,
 button.small,
@@ -1661,26 +1614,35 @@ button.tire-wheel-btn,
 .tire-wheel-btn,
 .f1-team-chip,
 .cal-day-btn,
-.cal-laps-pill,
+.game-select-trigger,
+.game-select-option,
+.timing-item {
+  border-radius: var(--radius-md) !important;
+}
+
 .race-flag-pill,
 .race-blue-pill,
 .lap-counter-pill,
 .status-badge,
 .role-badge,
-.f1-version-pill,
-.game-select-trigger,
-.game-select-option,
+.f1-version-pill {
+  border-radius: var(--radius-sm) !important;
+}
+
 .podium-pill,
 .pitwall-card,
 .ctp-card,
 .ctp-crust,
-.f1-hero-banner,
+.f1-driver-card,
 .weekend-bar,
-.timing-aside,
-.timing-item,
-.track-stage,
 .regional-banner {
-  border-radius: 4px !important;
+  border-radius: var(--radius-lg) !important;
+}
+
+.f1-hero-banner,
+.timing-aside,
+.track-stage {
+  border-radius: var(--radius-xl) !important;
 }
 
 .f1-driver-card {
@@ -1725,7 +1687,7 @@ button.tire-wheel-btn,
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.45rem;
+  gap: 8px;
   width: 100%;
   max-width: 100%;
   min-width: 0;
@@ -1736,109 +1698,86 @@ button.tire-wheel-btn,
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.35rem;
+  gap: 6px;
   max-width: 100%;
   min-width: 0;
 }
 
-/* Enhanced Penalty Badges - High Visibility */
+/* Penalty badges: quiet signal chips */
 .penalty-badge {
   display: inline-flex;
   align-items: center;
-  gap: 0.2rem;
-  padding: 0.12rem 0.5rem;
-  border-radius: 4px;
-  font-size: 0.7rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0;
   white-space: nowrap;
-  animation: penaltyPulse 2s ease-in-out infinite;
 }
 
 .penalty-badge i.tiny {
-  font-size: 0.75rem;
-  font-weight: 700;
+  font-size: 0.875rem;
+  font-weight: 400;
   line-height: 1;
 }
 
 .grid-penalty {
-  background: linear-gradient(135deg, #f38ba8 0%, #eba0ac 100%);
-  color: #1e1e2e;
-  border: 1.5px solid #f38ba8;
-  box-shadow: 0 0 8px rgba(243, 139, 168, 0.4), inset 0 1px 0 rgba(255,255,255,0.2);
+  background: rgba(224, 82, 82, 0.14);
+  color: var(--ctp-red);
+  border: 1px solid rgba(224, 82, 82, 0.35);
 }
 
 .grid-penalty i.tiny {
-  color: #1e1e2e;
+  color: var(--ctp-red);
 }
 
 .track-warning {
-  background: linear-gradient(135deg, #f9e2af 0%, #fab387 100%);
-  color: #1e1e2e;
-  border: 1.5px solid #f9e2af;
-  box-shadow: 0 0 8px rgba(249, 226, 175, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  background: rgba(217, 164, 65, 0.14);
+  color: var(--ctp-yellow);
+  border: 1px solid rgba(217, 164, 65, 0.35);
 }
 
 .track-warning i.tiny {
-  color: #1e1e2e;
+  color: var(--ctp-yellow);
 }
 
 .time-penalty {
-  background: linear-gradient(135deg, #fab387 0%, #f9e2af 100%);
-  color: #1e1e2e;
-  border: 1.5px solid #fab387;
-  box-shadow: 0 0 8px rgba(250, 179, 135, 0.4), inset 0 1px 0 rgba(255,255,255,0.2);
+  background: rgba(217, 164, 65, 0.14);
+  color: var(--ctp-yellow);
+  border: 1px solid rgba(217, 164, 65, 0.35);
 }
 
 .time-penalty i.tiny {
-  color: #1e1e2e;
+  color: var(--ctp-yellow);
 }
 
 .wing-damage {
-  background: linear-gradient(135deg, #f2cdcd 0%, #e8b4b4 100%);
-  color: #1e1e2e;
-  border: 1.5px solid #f2cdcd;
-  box-shadow: 0 0 8px rgba(242, 205, 205, 0.4), inset 0 1px 0 rgba(255,255,255,0.2);
+  background: rgba(179, 179, 183, 0.12);
+  color: var(--ctp-subtext1);
+  border: 1px solid rgba(179, 179, 183, 0.3);
 }
 
 .wing-damage i.tiny {
-  color: #1e1e2e;
-}
-
-.status-flag {
-  animation: penaltyPulse 1.5s ease-in-out infinite;
+  color: var(--ctp-subtext1);
 }
 
 .status-flag.dsq {
-  background: linear-gradient(135deg, #1e1e2e 0%, #313244 100%);
-  color: #f38ba8;
-  border: 1.5px solid #f38ba8;
-  box-shadow: 0 0 10px rgba(243, 139, 168, 0.5), inset 0 1px 0 rgba(243, 139, 168, 0.2);
+  background: var(--ctp-surface0);
+  color: var(--ctp-red);
+  border: 1px solid rgba(224, 82, 82, 0.4);
 }
 
 .status-flag.dnf {
-  background: linear-gradient(135deg, #1e1e2e 0%, #313244 100%);
-  color: #fab387;
-  border: 1.5px solid #fab387;
-  box-shadow: 0 0 10px rgba(250, 179, 135, 0.5), inset 0 1px 0 rgba(250, 179, 135, 0.2);
+  background: var(--ctp-surface0);
+  color: var(--ctp-yellow);
+  border: 1px solid rgba(217, 164, 65, 0.4);
 }
 
 .status-flag.injured {
-  background: linear-gradient(135deg, #1e1e2e 0%, #313244 100%);
-  color: #89b4fa;
-  border: 1.5px solid #89b4fa;
-  box-shadow: 0 0 10px rgba(137, 180, 250, 0.5), inset 0 1px 0 rgba(137, 180, 250, 0.2);
-}
-
-@keyframes penaltyPulse {
-  0%, 100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.85;
-    transform: scale(1.02);
-  }
+  background: var(--ctp-surface0);
+  color: var(--ctp-blue);
+  border: 1px solid rgba(91, 157, 217, 0.4);
 }
 
 /* Lap Counter positioned neatly inside Grid Order header */
@@ -1849,27 +1788,25 @@ button.tire-wheel-btn,
 }
 
 .lap-counter-overlay .lap-counter-pill {
-  background: linear-gradient(135deg, var(--ctp-crust) 0%, var(--ctp-mantle) 100%);
-  border: 1.5px solid var(--ctp-red);
-  box-shadow: 0 2px 10px rgba(243, 139, 168, 0.22), 0 0 0 1px rgba(243, 139, 168, 0.15) inset;
-  backdrop-filter: blur(8px);
+  background: var(--ctp-mantle);
+  border: 1px solid rgba(234, 234, 235, 0.12);
 }
 
-/* Sleek F1 Telemetry Slider */
+/* Telemetry slider */
 input[type='range'].f1-slider {
   -webkit-appearance: none;
   appearance: none;
   display: block;
   width: 100%;
-  height: 7px;
-  min-height: 7px !important;
-  border-radius: 999px;
+  height: 6px;
+  min-height: 6px !important;
+  border-radius: 4px;
   background: linear-gradient(
     90deg,
-    var(--ctp-red) 0%,
-    var(--ctp-red) var(--pct, 50%),
-    #282330 var(--pct, 50%),
-    #282330 100%
+    var(--ctp-peach) 0%,
+    var(--ctp-peach) var(--pct, 50%),
+    var(--ctp-surface1) var(--pct, 50%),
+    var(--ctp-surface1) 100%
   );
   outline: none;
   cursor: pointer;
@@ -1879,23 +1816,21 @@ input[type='range'].f1-slider {
 input[type='range'].f1-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 18px;
+  width: 16px;
   height: 12px;
-  border-radius: 2px;
-  background: var(--ctp-rosewater);
-  border: 2px solid var(--ctp-red);
-  box-shadow: 0 0 8px rgba(243, 139, 168, 0.5);
+  border-radius: var(--radius-sm);
+  background: var(--ctp-text);
+  border: 1px solid var(--ctp-peach);
   transform: skewX(-12deg);
   cursor: pointer;
 }
 
 input[type='range'].f1-slider::-moz-range-thumb {
-  width: 18px;
+  width: 16px;
   height: 12px;
-  border-radius: 2px;
-  background: var(--ctp-rosewater);
-  border: 2px solid var(--ctp-red);
-  box-shadow: 0 0 8px rgba(243, 139, 168, 0.5);
+  border-radius: var(--radius-sm);
+  background: var(--ctp-text);
+  border: 1px solid var(--ctp-peach);
   transform: skewX(-12deg);
   cursor: pointer;
 }
@@ -1903,18 +1838,17 @@ input[type='range'].f1-slider::-moz-range-thumb {
 dialog.ctp-dialog {
   background-color: var(--ctp-base) !important;
   color: var(--ctp-text) !important;
-  border: 1px solid var(--ctp-surface2);
-  border-top: 3px solid var(--ctp-red);
-  border-radius: 0.35rem;
+  border: 1px solid rgba(234, 234, 235, 0.08);
+  border-radius: var(--radius-xl);
   max-width: 460px;
   max-height: 88vh;
   overflow-y: auto;
   width: calc(100% - 1.25rem);
-  padding: 1rem;
+  padding: 16px;
 }
 
 dialog.ctp-dialog::backdrop {
-  background: rgba(17, 17, 27, 0.8);
+  background: rgba(11, 11, 12, 0.8);
 }
 
 .app-shell {
@@ -1925,25 +1859,25 @@ dialog.ctp-dialog::backdrop {
 
 .f1-header {
   background-color: var(--ctp-mantle);
-  border-bottom: 2px solid var(--ctp-red);
-  padding: 0.5rem max(0.9rem, env(safe-area-inset-right)) 0.5rem max(0.9rem, env(safe-area-inset-left));
+  border-bottom: 1px solid rgba(234, 234, 235, 0.08);
+  padding: 8px max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left));
 }
 
 .f1-header-inner {
-  max-width: 1280px;
+  max-width: 1440px;
   margin: 0 auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: 8px;
 }
 
 .f1-header-group {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.35rem;
+  gap: 6px;
 }
 
 .f1-header-round-nav,
@@ -1952,7 +1886,7 @@ dialog.ctp-dialog::backdrop {
 .f1-header-tabs {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 6px;
 }
 
 .f1-header-round-nav {
@@ -1974,13 +1908,13 @@ dialog.ctp-dialog::backdrop {
 }
 
 .f1-main {
-  max-width: 1280px;
+  max-width: 1440px;
   width: 100%;
   margin: 0 auto;
-  padding: 0.85rem max(0.85rem, env(safe-area-inset-right)) 0.85rem max(0.85rem, env(safe-area-inset-left));
+  padding: 12px max(12px, env(safe-area-inset-right)) 12px max(12px, env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
-  gap: 0.85rem;
+  gap: 12px;
   min-width: 0;
 }
 
@@ -1994,14 +1928,14 @@ dialog.ctp-dialog::backdrop {
 .tire-specs-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-  gap: 0.5rem;
+  gap: 8px;
 }
 
 .tire-spec-card {
-  padding: 0.45rem 0.6rem;
+  padding: 8px 8px;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -2012,32 +1946,31 @@ dialog.ctp-dialog::backdrop {
 }
 
 .f1-hero-banner {
-  background: linear-gradient(135deg, #211824 0%, #161621 62%, #11111b 100%);
-  border: 1px solid #3c2937;
-  border-left: 4px solid var(--ctp-red);
-  border-radius: 0.35rem;
-  padding: 0.95rem 1.1rem;
+  background: var(--ctp-mantle);
+  border: 1px solid rgba(234, 234, 235, 0.08);
+  border-radius: var(--radius-xl);
+  padding: 20px 24px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.8rem;
+  gap: 12px;
 }
 
 .f1-team-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 0.4rem;
+  gap: 6px;
 }
 
 .f1-team-chip {
   background-color: var(--ctp-base);
-  border: 1px solid var(--ctp-surface1);
-  border-radius: 0.25rem;
+  border: 1px solid rgba(234, 234, 235, 0.08);
+  border-radius: var(--radius-md);
   color: var(--ctp-text);
-  padding: 0.45rem 0.55rem;
-  font-size: 0.78rem;
-  font-weight: 700;
+  padding: 8px 12px;
+  font-size: 0.875rem;
+  font-weight: 500;
   text-align: left;
   cursor: pointer;
   display: flex;
@@ -2048,64 +1981,64 @@ dialog.ctp-dialog::backdrop {
 }
 
 .f1-team-chip.active {
-  background-color: #2c1e28;
-  border-color: var(--ctp-red);
-  color: var(--ctp-rosewater);
+  background-color: rgba(242, 163, 60, 0.1);
+  border-color: rgba(242, 163, 60, 0.5);
+  color: var(--ctp-text);
 }
 
 .f1-setup-split {
   display: grid;
   grid-template-columns: 5fr 7fr;
-  gap: 0.85rem;
+  gap: 12px;
   align-items: stretch;
 }
 
 .f1-drivers-pair {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.75rem;
+  gap: 12px;
   height: 100%;
 }
 
 .f1-driver-card {
   display: flex;
   align-items: flex-end;
-  gap: 0.65rem;
-  padding: 0.5rem;
+  gap: 12px;
+  padding: 8px;
   background-color: var(--ctp-mantle);
   border: 1px solid var(--ctp-surface0);
-  border-radius: 0.3rem;
+  border-radius: 8px;
 }
 
 .f1-sliders-2col {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.5rem 1rem;
+  gap: 8px 16px;
 }
 
 .f1-podium-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.55rem;
+  gap: 8px;
 }
 
 .f1-race-split {
   display: grid;
   grid-template-columns: 8fr 4fr;
-  gap: 0.75rem;
+  gap: 12px;
   align-items: start;
 }
 
 .f1-standings-split {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.85rem;
+  gap: 12px;
 }
 
 .modal-driver-layout {
   display: flex;
   align-items: flex-start;
-  gap: 1rem;
+  gap: 16px;
 }
 
 @media (max-width: 900px) {
@@ -2124,8 +2057,8 @@ dialog.ctp-dialog::backdrop {
   .f1-race-fullscreen-shell:fullscreen {
     display: flex;
     flex-direction: column;
-    padding: 0.45rem;
-    gap: 0.45rem;
+    padding: 8px;
+    gap: 8px;
     width: 100vw;
     height: 100dvh;
     overflow: hidden;
@@ -2137,7 +2070,7 @@ dialog.ctp-dialog::backdrop {
     flex-direction: column;
     flex: 1 1 0;
     min-height: 0;
-    gap: 0.45rem;
+    gap: 8px;
   }
 
   .f1-race-fullscreen-shell.is-fullscreen .track-stage,
@@ -2151,8 +2084,8 @@ dialog.ctp-dialog::backdrop {
 
   .f1-race-fullscreen-shell.is-fullscreen .spectate-telemetry,
   .f1-race-fullscreen-shell:fullscreen .spectate-telemetry {
-    top: 0.4rem;
-    right: 2.65rem;
+    top: 6px;
+    right: 44px;
     max-width: calc(100% - 3.05rem);
   }
 
@@ -2179,22 +2112,22 @@ dialog.ctp-dialog::backdrop {
   }
 
   .cal-rounds-list {
-    gap: 0.45rem;
+    gap: 8px;
   }
 
   .cal-round-card {
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 0.48rem;
-    padding: 0.58rem;
+    gap: 8px;
+    padding: 8px;
     border-radius: 8px;
   }
 
   .cal-round-top {
     display: flex;
     align-items: center;
-    gap: 0.45rem;
+    gap: 8px;
     min-width: 0;
     width: 100%;
   }
@@ -2216,7 +2149,7 @@ dialog.ctp-dialog::backdrop {
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.4rem;
+    gap: 6px;
     width: 100%;
   }
 
@@ -2232,20 +2165,20 @@ dialog.ctp-dialog::backdrop {
 
 @media (max-width: 768px) {
   .f1-header {
-    padding: 0.45rem max(0.5rem, env(safe-area-inset-right)) 0.45rem max(0.5rem, env(safe-area-inset-left));
+    padding: 8px max(8px, env(safe-area-inset-right)) 8px max(8px, env(safe-area-inset-left));
   }
 
   .f1-header-inner {
     flex-direction: column;
     align-items: stretch;
-    gap: 0.42rem;
+    gap: 6px;
   }
 
   .f1-header-group {
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 0.35rem;
+    gap: 6px;
     width: 100%;
     min-width: 0;
   }
@@ -2253,7 +2186,7 @@ dialog.ctp-dialog::backdrop {
   .f1-header-round-nav {
     display: flex;
     align-items: center;
-    gap: 0.3rem;
+    gap: 4px;
     width: 100%;
     min-width: 0;
     max-width: 100%;
@@ -2265,7 +2198,7 @@ dialog.ctp-dialog::backdrop {
     width: 0 !important;
     min-width: 0 !important;
     overflow: hidden !important;
-    padding-inline: 0.45rem !important;
+    padding-inline: 8px !important;
   }
 
   .f1-header-status {
@@ -2273,7 +2206,7 @@ dialog.ctp-dialog::backdrop {
     flex-wrap: wrap;
     align-items: center;
     justify-content: flex-start;
-    gap: 0.3rem;
+    gap: 4px;
     width: 100%;
     min-width: 0;
   }
@@ -2282,15 +2215,15 @@ dialog.ctp-dialog::backdrop {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.3rem;
+    gap: 4px;
     width: 100%;
     min-width: 0;
   }
 
   .f1-header-actions button {
-    padding-inline: 0.5rem !important;
+    padding-inline: 8px !important;
     min-width: 38px !important;
-    font-size: 0.78rem !important;
+    font-size: 0.875rem !important;
   }
 
   .f1-header-actions .f1-play-btn {
@@ -2300,7 +2233,7 @@ dialog.ctp-dialog::backdrop {
   .f1-header-tabs {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.3rem;
+    gap: 4px;
     width: 100%;
     min-width: 0;
   }
@@ -2309,25 +2242,25 @@ dialog.ctp-dialog::backdrop {
     width: 100% !important;
     min-width: 0 !important;
     overflow: hidden !important;
-    padding-inline: 0.35rem !important;
-    font-size: 0.78rem !important;
+    padding-inline: 6px !important;
+    font-size: 0.875rem !important;
     justify-content: center;
   }
 
   .f1-main {
-    padding: 0.5rem max(0.5rem, env(safe-area-inset-right)) 0.65rem max(0.5rem, env(safe-area-inset-left));
-    gap: 0.6rem;
+    padding: 8px max(8px, env(safe-area-inset-right)) 12px max(8px, env(safe-area-inset-left));
+    gap: 8px;
   }
 
   .f1-hero-banner {
-    padding: 0.72rem 0.78rem;
-    gap: 0.6rem;
+    padding: 12px 12px;
+    gap: 8px;
   }
 
   .f1-hero-actions {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.35rem;
+    gap: 6px;
     width: 100%;
     min-width: 0;
   }
@@ -2336,13 +2269,13 @@ dialog.ctp-dialog::backdrop {
     width: 100%;
     min-width: 0;
     min-height: 40px;
-    padding-inline: 0.45rem !important;
-    font-size: 0.78rem !important;
+    padding-inline: 8px !important;
+    font-size: 0.875rem !important;
     justify-content: center;
   }
 
   .weekend-bar {
-    padding: 0.5rem 0.6rem;
+    padding: 8px 8px;
   }
 
   .weekend-bar-stages {
@@ -2357,18 +2290,18 @@ dialog.ctp-dialog::backdrop {
 
   /* On phones, show 3D track right below compact podium strip before Pit Wall telemetry */
   .f1-race-view {
-    gap: 0.55rem;
+    gap: 8px;
   }
 
   .f1-podium-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.3rem;
+    gap: 4px;
   }
 
   .podium-pill {
     min-height: 50px;
-    padding: 0.25rem 0.35rem;
-    gap: 0.28rem;
+    padding: 4px 6px;
+    gap: 4px;
   }
 
   .podium-pill .driver-fullbody-sm {
@@ -2389,24 +2322,24 @@ dialog.ctp-dialog::backdrop {
   }
 
   .pitwall-card {
-    padding: 0.5rem 0.55rem;
+    padding: 8px 8px;
   }
 
   .pitwall-card-foot {
     flex-direction: column;
     align-items: stretch !important;
-    gap: 0.4rem !important;
+    gap: 6px !important;
   }
 
   .pitwall-btn-group {
     width: 100%;
-    gap: 0.28rem !important;
+    gap: 4px !important;
   }
 
   .pitwall-ctrl-btn {
     min-height: 36px !important;
-    padding: 0 0.5rem !important;
-    font-size: 0.68rem !important;
+    padding: 0 8px !important;
+    font-size: 0.875rem !important;
     flex: 1 1 auto;
     justify-content: center;
   }
@@ -2418,11 +2351,11 @@ dialog.ctp-dialog::backdrop {
   }
 
   .regional-banner {
-    top: 0.4rem;
-    left: 0.4rem;
-    right: 2.95rem;
-    padding: 0.22rem 0.45rem;
-    font-size: 0.6rem;
+    top: 6px;
+    left: 6px;
+    right: 48px;
+    padding: 4px 8px;
+    font-size: 0.875rem;
     flex-wrap: nowrap;
   }
 
@@ -2432,8 +2365,8 @@ dialog.ctp-dialog::backdrop {
   }
 
   .track-fullscreen-btn {
-    top: 0.4rem;
-    right: 0.4rem;
+    top: 6px;
+    right: 6px;
     width: 36px !important;
     min-width: 36px !important;
     height: 36px !important;
@@ -2441,12 +2374,12 @@ dialog.ctp-dialog::backdrop {
   }
 
   .spectate-telemetry {
-    top: 2.3rem;
-    right: 0.4rem;
+    top: 36px;
+    right: 6px;
     max-width: calc(100% - 0.8rem);
-    font-size: 0.58rem;
-    gap: 0.24rem;
-    padding: 0.18rem 0.36rem;
+    font-size: 0.875rem;
+    gap: 4px;
+    padding: 2px 6px;
   }
 
   .f1-team-grid {
@@ -2455,9 +2388,9 @@ dialog.ctp-dialog::backdrop {
 
   .f1-team-chip {
     min-height: 44px;
-    padding: 0.42rem 0.5rem;
-    font-size: 0.74rem;
-    gap: 0.25rem;
+    padding: 6px 8px;
+    font-size: 0.875rem;
+    gap: 4px;
   }
 
   .f1-drivers-pair,
@@ -2479,8 +2412,8 @@ dialog.ctp-dialog::backdrop {
 
   .race-log-box {
     height: 175px;
-    font-size: 0.76rem;
-    padding: 0.45rem 0.55rem;
+    font-size: 0.875rem;
+    padding: 8px 8px;
   }
 
   .driver-fullbody-sm {
@@ -2503,10 +2436,10 @@ dialog.ctp-dialog::backdrop {
   }
 
   .track-hud-bar {
-    font-size: 0.64rem;
-    left: 0.4rem;
-    right: 0.4rem;
-    bottom: 0.35rem;
+    font-size: 0.875rem;
+    left: 6px;
+    right: 6px;
+    bottom: 6px;
   }
 
   .cam-cycle-btn {
@@ -2519,14 +2452,14 @@ dialog.ctp-dialog::backdrop {
 
   .race-flag-pill {
     width: 84px;
-    font-size: 0.64rem;
-    padding: 0 0.32rem;
+    font-size: 0.875rem;
+    padding: 0 6px;
   }
 
   .race-blue-pill {
     width: 42px;
-    font-size: 0.64rem;
-    padding: 0 0.25rem;
+    font-size: 0.875rem;
+    padding: 0 4px;
   }
 
   .lap-leader-tag {
@@ -2547,7 +2480,7 @@ dialog.ctp-dialog::backdrop {
   .stat-num-btn {
     min-height: 36px !important;
     min-width: 44px !important;
-    padding: 0.18rem 0.55rem !important;
+    padding: 2px 8px !important;
   }
 
   input[type='range'].f1-slider {
@@ -2588,21 +2521,21 @@ dialog.ctp-dialog::backdrop {
   }
 
   .timing-item {
-    padding: 0.34rem 0.4rem;
+    padding: 6px 6px;
     min-height: 40px;
-    gap: 0.3rem;
+    gap: 4px;
   }
 
   .position-badge {
     min-width: 1.85rem !important;
-    margin-right: 0.2rem !important;
-    font-size: 0.72rem;
+    margin-right: 4px !important;
+    font-size: 0.875rem;
   }
 
   .team-logo-inline {
     height: 16px;
     width: 24px;
-    margin-left: 0.12rem;
+    margin-left: 2px;
   }
 
   .timing-item .tire-wear-indicator {
@@ -2612,14 +2545,14 @@ dialog.ctp-dialog::backdrop {
 
   .timing-gap {
     min-width: 34px;
-    font-size: 0.68rem;
+    font-size: 0.875rem;
   }
 
   .team-tla-badge {
     width: 34px;
     min-width: 34px;
-    padding: 0.14rem 0.2rem;
-    font-size: 0.66rem;
+    padding: 2px 4px;
+    font-size: 0.875rem;
   }
 
   .cal-format-pill,
@@ -2633,7 +2566,7 @@ dialog.ctp-dialog::backdrop {
 
   .cal-format-pill {
     min-width: 60px !important;
-    padding: 0 0.5rem !important;
+    padding: 0 8px !important;
   }
 
   .cal-icon-btn {
@@ -2643,8 +2576,8 @@ dialog.ctp-dialog::backdrop {
 
   .standings-table th,
   .standings-table td {
-    padding: 0.38rem 0.42rem !important;
-    font-size: 0.76rem;
+    padding: 6px 6px !important;
+    font-size: 0.875rem;
   }
 
   .f1-standings-split article.ctp-card {
@@ -2658,13 +2591,13 @@ dialog.ctp-dialog::backdrop {
   dialog.ctp-dialog {
     width: calc(100% - 0.75rem);
     max-width: none;
-    padding: 0.8rem;
+    padding: 12px;
     max-height: 92dvh;
   }
 
   .f1-race-fullscreen-shell.is-fullscreen,
   .f1-race-fullscreen-shell:fullscreen {
-    padding: max(0.45rem, env(safe-area-inset-top)) max(0.45rem, env(safe-area-inset-right)) max(0.45rem, env(safe-area-inset-bottom)) max(0.45rem, env(safe-area-inset-left));
+    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
   }
 }
 
@@ -2672,13 +2605,13 @@ dialog.ctp-dialog::backdrop {
 @media (max-width: 480px) {
   .f1-podium-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.25rem;
+    gap: 4px;
   }
 
   .podium-pill {
     min-height: 46px;
-    padding: 0.22rem 0.28rem;
-    gap: 0.2rem;
+    padding: 4px 4px;
+    gap: 4px;
   }
 
   .podium-pill .driver-fullbody-sm {
@@ -2686,7 +2619,7 @@ dialog.ctp-dialog::backdrop {
   }
 
   .podium-pill .role-subline {
-    font-size: 0.58rem;
+    font-size: 0.875rem;
   }
 
   .track-stage {
@@ -2695,13 +2628,13 @@ dialog.ctp-dialog::backdrop {
   }
 
   .f1-hero-title {
-    font-size: 1.02rem;
+    font-size: 0.875rem;
   }
 
   .f1-driver-card {
     align-items: flex-start;
-    gap: 0.48rem;
-    padding: 0.45rem;
+    gap: 8px;
+    padding: 8px;
   }
 
   .driver-fullbody-md {
@@ -2727,13 +2660,13 @@ dialog.ctp-dialog::backdrop {
   }
 
   .stat-row {
-    font-size: 0.76rem;
-    padding: 0.25rem 0.1rem;
-    gap: 0.5rem;
+    font-size: 0.875rem;
+    padding: 4px 2px;
+    gap: 8px;
   }
 
   .ctp-card {
-    padding: 0.55rem;
+    padding: 8px;
   }
 
   .cal-add-bar {
@@ -2756,7 +2689,7 @@ dialog.ctp-dialog::backdrop {
   }
 
   .tire-age-badge {
-    font-size: 0.56rem !important;
+    font-size: 0.875rem !important;
     min-width: 20px;
   }
 }
@@ -2790,7 +2723,7 @@ dialog.ctp-dialog::backdrop {
   .f1-race-fullscreen-shell:fullscreen .f1-race-split {
     display: grid;
     grid-template-columns: minmax(0, 1.35fr) minmax(240px, 1fr);
-    gap: 0.45rem;
+    gap: 8px;
     height: 100%;
     min-height: 0;
   }
@@ -2810,14 +2743,15 @@ dialog.ctp-dialog::backdrop {
 /* Enhanced focus states for accessibility */
 button:focus-visible,
 input:focus-visible,
-select:focus-visible {
-  outline: 2px solid var(--ctp-red);
+select:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--ctp-peach);
   outline-offset: 2px;
 }
 
 /* Targeted lightweight transitions + mobile tap responsiveness */
 button, .tire-wheel-btn, .f1-team-chip, .team-tla-badge, .f1-select, .timing-item, .cal-date-btn {
-  transition: background-color 0.12s ease, border-color 0.12s ease;
+  transition: background-color 0.12s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.12s ease;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
@@ -2836,8 +2770,8 @@ button, .tire-wheel-btn, .f1-team-chip, .team-tla-badge, .f1-select, .timing-ite
 /* High contrast mode support */
 @media (prefers-contrast: high) {
   :root {
-    --ctp-surface1: #585b70;
-    --ctp-surface2: #7f849c;
+    --ctp-surface1: var(--ctp-surface2);
+    --ctp-surface2: var(--ctp-overlay1);
   }
 
   .tire-wear-indicator .tire-wear-bg {
@@ -2849,55 +2783,54 @@ button, .tire-wheel-btn, .f1-team-chip, .team-tla-badge, .f1-select, .timing-ite
 .role-badge {
   display: inline-flex;
   align-items: center;
-  gap: 0.28rem;
-  padding: 0.12rem 0.42rem;
-  border-radius: 3px;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 4px;
   font-family: 'Chakra Petch', ui-monospace, monospace;
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0;
   border: 1px solid transparent;
   line-height: 1.2;
 }
 
 .role-badge.aggressive {
-  background-color: rgba(243, 139, 168, 0.16);
-  color: #f38ba8;
-  border-color: rgba(243, 139, 168, 0.45);
+  background-color: rgba(224, 82, 82, 0.16);
+  color: var(--ctp-red);
+  border-color: rgba(224, 82, 82, 0.45);
 }
 
 .role-badge.defensive {
-  background-color: rgba(137, 220, 235, 0.14);
-  color: #89dceb;
-  border-color: rgba(137, 220, 235, 0.45);
+  background-color: rgba(111, 168, 214, 0.14);
+  color: var(--ctp-sky);
+  border-color: rgba(111, 168, 214, 0.45);
 }
 
 .role-badge.pace {
-  background-color: rgba(203, 166, 247, 0.15);
-  color: #cba6f7;
-  border-color: rgba(203, 166, 247, 0.45);
+  background-color: rgba(180, 142, 240, 0.15);
+  color: var(--ctp-mauve);
+  border-color: rgba(180, 142, 240, 0.45);
 }
 
 .role-subline {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
-  font-size: 0.64rem;
+  gap: 6px;
+  font-size: 0.875rem;
   line-height: 1.15;
   font-family: 'Chakra Petch', ui-monospace, monospace;
 }
 
 .role-subline.aggressive {
-  color: #f38ba8;
+  color: var(--ctp-red);
 }
 
 .role-subline.defensive {
-  color: #89dceb;
+  color: var(--ctp-sky);
 }
 
 .role-subline.pace {
-  color: #cba6f7;
+  color: var(--ctp-mauve);
 }
 
 .race-flag-pill,
@@ -2905,20 +2838,20 @@ button, .tire-wheel-btn, .f1-team-chip, .team-tla-badge, .f1-select, .timing-ite
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.24rem;
+  gap: 4px;
   height: 24px;
-  padding: 0 0.45rem;
+  padding: 0 8px;
   border-radius: 4px;
   font-family: 'Chakra Petch', ui-monospace, monospace;
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: 0.875rem;
+  font-weight: 600;
   letter-spacing: 0.03em;
   white-space: nowrap;
   flex-shrink: 0;
   border: 1px solid var(--ctp-surface2);
   background-color: var(--ctp-surface0);
   color: var(--ctp-subtext1);
-  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+  transition: background-color 0.18s cubic-bezier(0.22, 1, 0.36, 1), color 0.18s ease, border-color 0.18s ease;
 }
 
 .race-flag-pill {
@@ -2932,27 +2865,27 @@ button, .tire-wheel-btn, .f1-team-chip, .team-tla-badge, .f1-select, .timing-ite
 }
 
 .race-flag-pill.tone-green {
-  background-color: #a6e3a1;
-  border-color: #a6e3a1;
-  color: #11111b;
+  background-color: var(--ctp-green);
+  border-color: var(--ctp-green);
+  color: var(--ctp-crust);
 }
 
 .race-flag-pill.tone-yellow {
-  background-color: #f9e2af;
-  border-color: #f9e2af;
-  color: #11111b;
+  background-color: var(--ctp-yellow);
+  border-color: var(--ctp-yellow);
+  color: var(--ctp-crust);
 }
 
 .race-flag-pill.tone-peach {
-  background-color: #fab387;
-  border-color: #fab387;
-  color: #11111b;
+  background-color: var(--ctp-peach);
+  border-color: var(--ctp-peach);
+  color: var(--ctp-crust);
 }
 
 .race-flag-pill.tone-red {
-  background-color: #f38ba8;
-  border-color: #f38ba8;
-  color: #11111b;
+  background-color: var(--ctp-red);
+  border-color: var(--ctp-red);
+  color: var(--ctp-crust);
 }
 
 .race-blue-pill {
@@ -2963,9 +2896,9 @@ button, .tire-wheel-btn, .f1-team-chip, .team-tla-badge, .f1-select, .timing-ite
 }
 
 .race-blue-pill.active {
-  background-color: #89b4fa;
-  border-color: #89b4fa;
-  color: #11111b;
+  background-color: var(--ctp-blue);
+  border-color: var(--ctp-blue);
+  color: var(--ctp-crust);
 }
 
 .timing-blue-dot {
@@ -2975,63 +2908,63 @@ button, .tire-wheel-btn, .f1-team-chip, .team-tla-badge, .f1-select, .timing-ite
   flex-shrink: 0;
   background-color: transparent;
   border: 1px solid transparent;
-  transition: background-color 0.15s ease;
+  transition: background-color 0.15s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .timing-blue-dot.active {
-  background-color: #89b4fa;
-  border-color: rgba(17, 17, 27, 0.5);
+  background-color: var(--ctp-blue);
+  border-color: rgba(11, 11, 12, 0.5);
 }
 
 .safety-car-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
-  padding: 0.12rem 0.48rem;
-  border-radius: 3px;
-  background-color: #f9e2af;
-  color: #11111b;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background-color: var(--ctp-yellow);
+  color: var(--ctp-crust);
   font-family: 'Chakra Petch', ui-monospace, monospace;
-  font-size: 0.7rem;
-  font-weight: 800;
-  letter-spacing: 0.05em;
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 
 .telemetry-chart-box {
   background-color: var(--ctp-crust);
   border: 1px solid var(--ctp-surface1);
-  border-radius: 0.3rem;
-  padding: 0.5rem 0.6rem;
-  margin-top: 0.6rem;
+  border-radius: 8px;
+  padding: 8px 8px;
+  margin-top: 8px;
 }
 
 .lap-counter-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.16rem 0.55rem;
-  border-radius: 3px;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: 4px;
   background-color: var(--ctp-crust);
   border: 1px solid var(--ctp-red);
   color: var(--ctp-rosewater);
   font-family: 'Chakra Petch', ui-monospace, monospace;
-  font-size: 0.76rem;
-  font-weight: 800;
+  font-size: 0.875rem;
+  font-weight: 600;
   letter-spacing: 0.04em;
 }
 
 .commentary-audio-btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.28rem;
-  padding: 0.16rem 0.5rem;
-  border-radius: 3px;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 4px;
   background-color: var(--ctp-crust);
   border: 1px solid var(--ctp-surface2);
   color: var(--ctp-subtext0);
   font-family: 'Chakra Petch', ui-monospace, monospace;
-  font-size: 0.68rem;
-  font-weight: 800;
+  font-size: 0.875rem;
+  font-weight: 600;
   letter-spacing: 0.04em;
   cursor: pointer;
 }
@@ -3039,7 +2972,7 @@ button, .tire-wheel-btn, .f1-team-chip, .team-tla-badge, .f1-select, .timing-ite
 .commentary-audio-btn.active {
   border-color: var(--ctp-green);
   color: var(--ctp-green);
-  box-shadow: 0 0 0 1px rgba(166, 227, 161, 0.18);
+  box-shadow: 0 0 0 1px rgba(76, 195, 138, 0.18);
 }
 
 .commentary-audio-btn:disabled {
@@ -3050,7 +2983,7 @@ button, .tire-wheel-btn, .f1-team-chip, .team-tla-badge, .f1-select, .timing-ite
 .f1-logs-split {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.75rem;
+  gap: 12px;
 }
 
 .weekend-bar {
@@ -3058,11 +2991,11 @@ button, .tire-wheel-btn, .f1-team-chip, .team-tla-badge, .f1-select, .timing-ite
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.55rem 0.8rem;
+  gap: 8px;
+  padding: 8px 12px;
   background-color: var(--ctp-mantle);
   border: 1px solid var(--ctp-surface0);
-  border-radius: 0.35rem;
+  border-radius: 12px;
   min-width: 0;
   max-width: 100%;
 }
@@ -3071,7 +3004,7 @@ button, .tire-wheel-btn, .f1-team-chip, .team-tla-badge, .f1-select, .timing-ite
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.35rem 0.55rem;
+  gap: 6px 8px;
   min-width: 0;
   max-width: 100%;
 }
@@ -3080,7 +3013,7 @@ button, .tire-wheel-btn, .f1-team-chip, .team-tla-badge, .f1-select, .timing-ite
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.3rem;
+  gap: 4px;
   min-width: 0;
   max-width: 100%;
 }
@@ -3088,7 +3021,7 @@ button, .tire-wheel-btn, .f1-team-chip, .team-tla-badge, .f1-select, .timing-ite
 .f1-pitwall-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.6rem;
+  gap: 8px;
 }
 
 @media (max-width: 900px) {
@@ -3100,16 +3033,168 @@ button, .tire-wheel-btn, .f1-team-chip, .team-tla-badge, .f1-select, .timing-ite
 
 .pitwall-card {
   background-color: var(--ctp-mantle);
-  border: 1px solid var(--ctp-surface1);
-  border-left: 3px solid var(--ctp-red);
-  border-radius: 0.35rem;
-  padding: 0.5rem 0.65rem;
+  border: 1px solid rgba(234, 234, 235, 0.08);
+  border-radius: var(--radius-lg);
+  padding: 12px 16px;
 }
 
 .tele-bar-track {
   height: 6px;
-  border-radius: 3px;
+  border-radius: 4px;
   background-color: var(--ctp-crust);
   border: 1px solid var(--ctp-surface0);
   overflow: hidden;
+}
+
+/* F1 Sector Colors (Purple / Green / Yellow / Grey) & Fastest Lap */
+.sector-bars {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.sector-bar {
+  display: inline-block;
+  width: 10px;
+  height: 6px;
+  border-radius: 2px;
+  transition: background-color 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.14s ease;
+}
+
+.sector-bar.sec-purple,
+.pitwall-sector-pill.sec-purple {
+  background-color: var(--ctp-mauve);
+}
+
+.sector-bar.sec-green,
+.pitwall-sector-pill.sec-green {
+  background-color: var(--ctp-green);
+}
+
+.sector-bar.sec-yellow,
+.pitwall-sector-pill.sec-yellow {
+  background-color: var(--ctp-yellow);
+}
+
+.sector-bar.sec-grey,
+.pitwall-sector-pill.sec-grey {
+  background-color: var(--ctp-surface1);
+}
+
+.fastest-lap-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 4px;
+  border-radius: var(--radius-sm);
+  background-color: var(--ctp-mauve);
+  color: var(--ctp-crust);
+  font-family: 'Chakra Petch', ui-monospace, monospace;
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.15;
+  flex-shrink: 0;
+}
+
+.fastest-lap-text {
+  color: var(--ctp-mauve);
+  font-weight: 600;
+}
+
+.timing-fastest-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 6px;
+  margin: 0 4px 4px;
+  border-radius: 4px;
+  background-color: var(--ctp-crust);
+  border: 1px solid rgba(184, 107, 255, 0.28);
+  font-size: 0.875rem;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.timing-fl-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.timing-purple-sectors {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.timing-purple-chip {
+  padding: 2px 4px;
+  border-radius: var(--radius-sm);
+  background-color: var(--ctp-surface0);
+  color: var(--ctp-subtext0);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.timing-purple-chip.active {
+  background-color: rgba(180, 142, 240, 0.14);
+  border: 1px solid rgba(180, 142, 240, 0.4);
+  color: var(--ctp-mauve);
+}
+
+.pitwall-sector-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-size: 0.875rem;
+}
+
+.pitwall-sectors-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.pitwall-sector-pill {
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--ctp-crust);
+}
+
+.pitwall-sector-pill.sec-grey {
+  color: var(--ctp-subtext0);
+}
+
+.pitwall-lap-times {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 600px) {
+  .sector-bar {
+    width: 7px;
+    height: 5px;
+  }
+
+  .timing-fastest-bar {
+    font-size: 0.875rem;
+    padding: 2px 6px;
+  }
+
+  .timing-purple-chip {
+    font-size: 0.875rem;
+  }
 }

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 54" fill="none">
+  <!-- Alpine A arrow -->
+  <rect width="54" height="54" rx="8" fill="#0090FF"/>
+  <path d="M18 36 L27 18 L36 36 M22 28 L32 28" stroke="#FFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <text x="62" y="35" font-family="Titillium Web, sans-serif" font-weight="700" font-size="18" fill="#0090FF" letter-spacing="1">BWT ALPINE</text>
+</svg>

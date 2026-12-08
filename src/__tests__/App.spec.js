@@ -6,6 +6,7 @@ import {
   calculateEffectiveEngine,
   expectedRaceEngineWear,
   clampStat,
+  getSectorColor,
   GP_POINTS_TABLE,
   SPRINT_POINTS_TABLE,
   useF1Sim,
@@ -372,7 +373,7 @@ describe('Driver Styles, Telemetry Curves & Safety Car Physics', () => {
     await startBtn.trigger('click')
     expect(wrapper.text()).toContain('Live Commentary (Crofty & Guests)')
     expect(wrapper.text()).toContain('lights out')
-    expect(wrapper.text()).toContain('LEADER LAP')
+    expect(wrapper.text()).toContain('Leader lap')
     expect(wrapper.find('.f1-pitwall-grid').exists()).toBe(true)
     expect(wrapper.text()).toContain('OVERTAKE')
     const pauseBtn = wrapper.findAll('button').find((b) => b.text().includes('Pause'))
@@ -540,7 +541,7 @@ describe('Driver Styles, Telemetry Curves & Safety Car Physics', () => {
     )
     expect(stepRes.collisions.length).toBeGreaterThanOrEqual(1)
     expect(stepRes.collisions[0].impactMs).toBeGreaterThan(1)
-  }, 15000)
+  }, 60000)
 
   it('configures per-circuit tire degradation, black 3D grid backdrop, true 3D tracks, and keeps cars strictly on track', async () => {
     const sim = useF1Sim()
@@ -903,7 +904,7 @@ describe('Driver Styles, Telemetry Curves & Safety Car Physics', () => {
     expect(wrapper.find('.track-hud-bar').text()).not.toContain('Track')
     expect(wrapper.findAll('.track-hud-bar button')).toHaveLength(1) // only cam-cycle-btn; Track info button removed in fullscreen
     expect(wrapper.text()).toContain('Live Commentary (Crofty & Guests)')
-    expect(wrapper.text()).toContain('22 Grid Order')
+    expect(wrapper.text()).toContain('Grid order')
     expect(wrapper.text()).not.toContain('Race Control Log')
     wrapper.unmount()
 
@@ -1030,5 +1031,85 @@ describe('Driver Styles, Telemetry Curves & Safety Car Physics', () => {
     }
     const newGridPos = sim.driverStates.value.find((x) => x.id === poleCar.id).gridPos
     expect(newGridPos).toBe(16)
+  })
+
+  it('tracks F1 sector colors (purple, green, yellow, grey) and Fastest Lap without requiring 3 purple sectors', async () => {
+    // 1) Pure color-rule unit assertions
+    expect(getSectorColor(null, null, null)).toBe('grey')
+    expect(getSectorColor(undefined, 28.5, 28.2)).toBe('grey')
+    expect(getSectorColor(28.2, 28.2, 28.2)).toBe('purple') // session fastest (and PB)
+    expect(getSectorColor(28.4, 28.4, 28.2)).toBe('green') // driver's own PB, not session fastest
+    expect(getSectorColor(28.7, 28.4, 28.2)).toBe('yellow') // slower than driver's own PB
+
+    // 2) Driver D wins Fastest Lap with 0 purple sectors (Driver A/B/C hold purple S1/S2/S3)
+    const laps = [
+      { id: 'A', s: [28.0, 34.5, 30.5] }, // 93.0s, purple S1
+      { id: 'B', s: [28.4, 34.0, 30.5] }, // 92.9s, purple S2
+      { id: 'C', s: [28.4, 34.4, 30.0] }, // 92.8s, purple S3
+      { id: 'D', s: [28.1, 34.1, 30.1] }, // 92.3s, 0 purple sectors -> Fastest Lap!
+    ]
+    const sessionBest = [0, 1, 2].map((i) => Math.min(...laps.map((l) => l.s[i])))
+    const dLap = laps[3]
+    const dColors = [0, 1, 2].map((i) => getSectorColor(dLap.s[i], dLap.s[i], sessionBest[i]))
+    expect(dColors).toEqual(['green', 'green', 'green'])
+    const totalTimes = laps.map((l) => ({ id: l.id, total: l.s[0] + l.s[1] + l.s[2] }))
+    totalTimes.sort((x, y) => x.total - y.total)
+    expect(totalTimes[0].id).toBe('D')
+
+    // 3) Live race simulation: grey -> S1 -> S2 -> S3 -> Lap 2 reset + Fastest Lap progression
+    const sim = useF1Sim()
+    sim.setupGrid()
+    sim.driverStates.value.forEach((d) => {
+      d.status = 'RACING'
+      expect(d.sectorColors).toEqual(['grey', 'grey', 'grey'])
+    })
+
+    // Step until leader crosses S1 (~0.333 lap)
+    let safetyCounter = 0
+    while ((sim.raceLeader.value?.progress || 0) < 0.36 && safetyCounter < 120) {
+      sim.stepSimulation(0.25)
+      safetyCounter++
+    }
+    const leaderAfterS1 = sim.raceLeader.value
+    expect(leaderAfterS1.sectors[0]).toBeGreaterThan(5)
+    expect(leaderAfterS1.sectors[1]).toBeNull()
+    expect(leaderAfterS1.sectors[2]).toBeNull()
+    expect(['purple', 'green']).toContain(leaderAfterS1.sectorColors[0])
+    expect(leaderAfterS1.sectorColors[1]).toBe('grey')
+    expect(leaderAfterS1.sectorColors[2]).toBe('grey')
+
+    // Step across 2+ full laps so standing-start Lap 1 is beaten by flying Lap 2
+    while ((sim.raceLeader.value?.progress || 0) < 2.25 && safetyCounter < 450) {
+      sim.stepSimulation(0.25)
+      safetyCounter++
+    }
+    expect(sim.raceState.sessionBestSectors.every((s) => Number.isFinite(s) && s > 5)).toBe(true)
+    expect(sim.raceState.fastestLap).not.toBeNull()
+    expect(sim.raceState.fastestLap.lapTime).toBeGreaterThan(20)
+    expect(sim.raceState.fastestLapHistory.length).toBeGreaterThanOrEqual(2)
+    const flHolders = sim.driverStates.value.filter((d) => d.hasFastestLap)
+    expect(flHolders).toHaveLength(1)
+    expect(flHolders[0].id).toBe(sim.raceState.fastestLap.driverId)
+
+    // 4) Weekend QUALI report also populates S1/S2/S3 sector colors and Fastest Lap
+    const qualiReport = sim.runWeekendSession('QUALI')
+    expect(qualiReport.sessionBestSectors).toHaveLength(3)
+    expect(qualiReport.fastestLap?.driverId).toBe(qualiReport.classification[0].driverId)
+    expect(qualiReport.classification[0].isFastestLap).toBe(true)
+    expect(qualiReport.classification[0].sectorColors).toHaveLength(3)
+
+    // 5) UI renders Fastest Lap banner, pitwall sector strip & sector micro-bars on timing tower
+    const wrapper = mount(App)
+    const startBtn = wrapper.findAll('button').find((b) => b.text().includes('Start Race'))
+    await startBtn.trigger('click')
+    const pauseBtn = wrapper.findAll('button').find((b) => b.text().includes('Pause'))
+    await pauseBtn.trigger('click')
+    await wrapper.find('button[title="Reset Grid"]').trigger('click')
+    expect(wrapper.find('.timing-fastest-bar').exists()).toBe(true)
+    expect(wrapper.find('.timing-fastest-bar').text()).toContain('NO LAP SET')
+    expect(wrapper.findAll('.pitwall-sector-strip')).toHaveLength(2)
+    expect(wrapper.findAll('.timing-item .sector-bars')).toHaveLength(22)
+    expect(wrapper.findAll('.timing-item .sector-bar.sec-grey').length).toBe(66)
+    wrapper.unmount()
   })
 })

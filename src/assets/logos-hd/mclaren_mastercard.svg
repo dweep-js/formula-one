@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 54" fill="none">
+  <!-- McLaren speedmark -->
+  <rect width="54" height="54" rx="8" fill="#FF8700"/>
+  <path d="M18 36 L36 18 L54 36" stroke="#FFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <text x="62" y="35" font-family="Titillium Web, sans-serif" font-weight="700" font-size="18" fill="#FF8700" letter-spacing="0.8">MCLAREN MASTERCARD</text>
+</svg>

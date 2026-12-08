@@ -644,13 +644,13 @@ export function buildProjected3DScene(
     }
     const roadFill = lerpHex(asphaltLow, asphaltHigh, (sA.normZ + sB.normZ) * 0.5)
     const apexEdgeColor = inYellowZone
-      ? '#f9e2af'
+      ? '#d9a441'
       : flagZone?.status === 'RED'
-        ? '#f38ba8'
+        ? '#e05252'
         : sA.isCorner
           ? i % 2 === 0
-            ? '#f38ba8'
-            : '#f5e0dc'
+            ? '#e05252'
+            : '#eaeaeb'
           : null
 
     // Bundle walls + kerb shoulder + asphalt + apex kerb + DRS/center line into ONE depth-sorted segment
@@ -694,7 +694,7 @@ export function buildProjected3DScene(
               y1: cA.sy.toFixed(2),
               x2: cB.sx.toFixed(2),
               y2: cB.sy.toFixed(2),
-              stroke: '#a6e3a1',
+              stroke: '#4cc38a',
               w: Math.max(0.38, 0.56 * cA.scale).toFixed(2),
               opacity: 0.9,
             }
@@ -755,7 +755,7 @@ export function buildProjected3DScene(
       y1: sfL.sy.toFixed(2),
       x2: sfR.sx.toFixed(2),
       y2: sfR.sy.toFixed(2),
-      stroke: '#f5e0dc',
+      stroke: '#eaeaeb',
       strokeWidth: Math.max(0.65, 0.95 * sfL.scale).toFixed(2),
       opacity: 1,
     })
@@ -796,7 +796,7 @@ export function buildProjected3DScene(
         y1: a.sy.toFixed(2),
         x2: b.sx.toFixed(2),
         y2: b.sy.toFixed(2),
-        stroke: '#f9e2af',
+        stroke: '#d9a441',
         strokeWidth: Math.max(0.38, 0.58 * a.scale).toFixed(2),
         opacity: 0.78,
       })

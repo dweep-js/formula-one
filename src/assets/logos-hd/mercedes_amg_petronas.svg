@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 54" fill="none">
+  <!-- Mercedes 3-pointed star in circle -->
+  <circle cx="27" cy="27" r="24" fill="#00D2BE"/>
+  <path d="M27 7.5v12M34.5 15.5l-7 11.5M19.5 15.5l7 11.5" stroke="#111" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="60" y="35" font-family="Titillium Web, sans-serif" font-weight="700" font-size="18" fill="#00D2BE" letter-spacing="1.2">MERCEDES-AMG PETRONAS</text>
+</svg>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 54" fill="none">
+  <!-- Haas H -->
+  <rect width="54" height="54" rx="8" fill="#B6BABD"/>
+  <path d="M16 38 V16 M38 38 V16 M16 27 H38" stroke="#000" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <text x="62" y="35" font-family="Titillium Web, sans-serif" font-weight="700" font-size="18" fill="#000" letter-spacing="1.2">TGR HAAS F1 TEAM</text>
+</svg>

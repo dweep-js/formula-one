@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 54" fill="none">
+  <!-- Ferrari prancing horse -->
+  <rect width="54" height="54" rx="8" fill="#DC143C"/>
+  <path d="M34 42 Q28 38 26 32 Q24 28 30 24 Q36 20 42 24 Q48 28 46 32 Q44 38 38 42 Z" fill="#FFD700"/>
+  <path d="M30 30 Q28 26 30 22 Q32 18 36 22 Q40 26 38 30 Q36 34 30 30" fill="#111"/>
+  <text x="62" y="35" font-family="Titillium Web, sans-serif" font-weight="700" font-size="18" fill="#DC143C" letter-spacing="1">SCUDERIA FERRARI</text>
+</svg>

@@ -76,6 +76,8 @@ const {
   repairEngine,
   calculateEffectiveEngine,
   expectedRaceEngineWear,
+  formatLapTime,
+  formatSectorTime,
 } = useF1Sim()
 
 const ANGLES = ['right', 'front', 'left', 'top']
@@ -95,11 +97,43 @@ function tireWearGradient(wear, tireId) {
   const tire = TIRES[tireId] || TIRES.medium
   const baseColor = tire.color
   if (wear < 30) return `linear-gradient(90deg, ${baseColor} 0%, ${baseColor} 100%)`
-  if (wear < 50) return `linear-gradient(90deg, ${baseColor} 0%, #fab387 100%)`
-  if (wear < 70) return `linear-gradient(90deg, ${baseColor} 0%, #f9e2af 50%, #f38ba8 100%)`
+  if (wear < 50) return `linear-gradient(90deg, ${baseColor} 0%, #f2a33c 100%)`
+  if (wear < 70) return `linear-gradient(90deg, ${baseColor} 0%, #d9a441 50%, #e05252 100%)`
   // Cliff zone - dramatic red warning
-  return `linear-gradient(90deg, #f38ba8 0%, #eba0ac 50%, #f38ba8 100%)`
+  return `linear-gradient(90deg, #e05252 0%, #c46a6a 50%, #e05252 100%)`
 }
+
+const SECTOR_COLOR_LABELS = {
+  purple: 'PURPLE (Session Fastest)',
+  green: 'GREEN (Personal Best)',
+  yellow: 'YELLOW (Slower than PB)',
+  grey: 'GREY (No Time Set)',
+}
+
+function driverSectorTooltip(d) {
+  const sectors = d?.sectors || [null, null, null]
+  const colors = d?.sectorColors || ['grey', 'grey', 'grey']
+  const parts = [0, 1, 2].map((i) => {
+    const val = formatSectorTime(sectors[i])
+    const lbl = SECTOR_COLOR_LABELS[colors[i]] || 'GREY'
+    return `S${i + 1}: ${val}s [${lbl}]`
+  })
+  const flTag = d?.hasFastestLap ? ' • Fastest lap' : ''
+  const bestLapStr = d?.bestLapSec ? ` • Best Lap: ${formatLapTime(d.bestLapSec)}` : ''
+  return `${parts.join(' | ')}${bestLapStr}${flTag}`
+}
+
+function shortLastName(name) {
+  return String(name || '')
+    .split(/\s+/)
+    .pop()
+    .slice(0, 3)
+    .toUpperCase()
+}
+
+const zoomedDriverState = computed(() =>
+  driverStates.value.find((d) => d.id === zoomedTargetCar.value?.id) || null,
+)
 
 const activeTab = ref('setup') // setup | race | standings
 const setupSubTab = ref('team') // team | lineup | calendar
@@ -314,21 +348,21 @@ const styleRoleOptions = computed(() => [
     value: 'aggressive',
     label: 'Aggressive',
     sublabel: 'Late Braking / High Attack',
-    color: '#f38ba8',
+    color: '#e05252',
     badge: 'AGG',
   },
   {
     value: 'defensive',
     label: 'Defensive / Smooth',
     sublabel: 'Apex & Tire Save',
-    color: '#89dceb',
+    color: '#6fa8d6',
     badge: 'DEF',
   },
   {
     value: 'pace',
     label: 'Pace',
     sublabel: 'Optimal Qualifying / Exit Flow',
-    color: '#cba6f7',
+    color: '#b48ef0',
     badge: 'PACE',
   },
 ])
@@ -502,7 +536,7 @@ const zoomedTargetCar = computed(() => {
       teamName: '',
       topImage: '',
       frontImage: '',
-      color: '#cba6f7',
+      color: '#b48ef0',
       speedKmh: 0,
       gear: 1,
       rpm: 4800,
@@ -789,9 +823,9 @@ function getTeamDriversForEditor(teamId) {
 }
 
 function healthColor(val) {
-  if (val >= 35) return '#a6e3a1'
-  if (val >= 20) return '#f9e2af'
-  return '#f38ba8'
+  if (val >= 35) return '#4cc38a'
+  if (val >= 20) return '#d9a441'
+  return '#e05252'
 }
 
 function roleClass(style) {
@@ -828,10 +862,10 @@ function buildTelemetryChart(driverId) {
     driverPoints: toCoords('driverKmh'),
     strokeColor:
       trace.style.id === 'aggressive'
-        ? '#f38ba8'
+        ? '#e05252'
         : trace.style.id === 'defensive'
-          ? '#89dceb'
-          : '#cba6f7',
+          ? '#6fa8d6'
+          : '#b48ef0',
   }
 }
 
@@ -874,7 +908,7 @@ watch(selectedTrackFolder, () => {
               @click="openTrackModal"
               style="flex: 1; min-width: 0;"
             >
-              <i class="tiny" style="color: var(--ctp-red);">location_on</i>
+              <i class="tiny">location_on</i>
               <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                 {{ currentCalendarEntry ? `Round ${String(currentCalendarEntry.round).padStart(2, '0')}` : 'Special' }}
                 • {{ currentTrack.name }} ({{ sessionType }})
@@ -899,7 +933,7 @@ watch(selectedTrackFolder, () => {
                 • {{ raceLeader.name.split(' ').pop().toUpperCase() }}
               </span>
             </span>
-            <span class="mono ctp-muted f1-weather-pill" style="font-size: 0.78rem; white-space: nowrap;">
+            <span class="mono ctp-muted f1-weather-pill" style="font-size: 0.875rem; white-space: nowrap;">
               {{ raceState.weatherLabel }}
             </span>
             <span
@@ -947,7 +981,7 @@ watch(selectedTrackFolder, () => {
               title="Click to cycle simulation speed"
               @click="cycleSpeed"
             >
-              <i class="tiny" style="color: var(--ctp-red);">speed</i>
+              <i class="tiny">speed</i>
               <span>{{ simSpeed }}×</span>
             </button>
 
@@ -963,7 +997,7 @@ watch(selectedTrackFolder, () => {
             <span
               class="mono ctp-muted f1-version-pill"
               title="Application Version"
-              style="font-size: 0.72rem; padding: 0.16rem 0.45rem; border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; font-weight: 700;"
+              style="font-size: 0.875rem; padding: 2px 8px; border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; font-weight: 600;"
             >
               {{ APP_VERSION }}
             </span>
@@ -1009,13 +1043,13 @@ watch(selectedTrackFolder, () => {
         <!-- F1 Weekend Launch Hero -->
         <section class="f1-hero-banner">
           <div>
-            <div class="mono" style="font-size: 0.72rem; color: var(--ctp-red); letter-spacing: 0.08em;">
+            <div class="mono" style="font-size: 0.875rem; color: var(--ctp-red); letter-spacing: 0.02em;">
               NEXT SESSION • {{ sessionType }} • {{ currentCalendarEntry ? currentCalendarEntry.date : 'EXHIBITION' }}
             </div>
-            <h1 class="f1-display no-margin f1-hero-title" style="color: var(--ctp-rosewater); margin-top: 0.15rem !important;">
+            <h1 class="f1-display no-margin f1-hero-title" style="color: var(--ctp-rosewater); margin-top: 2px !important;">
               {{ currentCalendarEntry ? `Round ${String(currentCalendarEntry.round).padStart(2, '0')} — ` : '' }}{{ currentTrack.name }}
             </h1>
-            <div class="ctp-muted mono" style="font-size: 0.78rem; margin-top: 0.2rem;">
+            <div class="ctp-muted mono" style="font-size: 0.875rem; margin-top: 4px;">
               {{ currentTrack.location }}, {{ currentTrack.country }} • {{ activeLaps }} Laps • Rain Risk
               {{ currentCalendarEntry ? `${currentCalendarEntry.rainMin}–${currentCalendarEntry.rainMax}%` : currentTrack.rain.chance }}
             </div>
@@ -1056,10 +1090,10 @@ watch(selectedTrackFolder, () => {
         <!-- NORMAL GP vs SPRINT WEEKEND STRUCTURE (SPRINT ONLY ON 10 DESIGNATED ROUNDS) -->
         <section class="weekend-bar">
           <div class="weekend-bar-title">
-            <strong class="f1-display" style="font-size: 0.8rem; color: var(--ctp-rosewater);">
+            <strong class="f1-display" style="font-size: 0.875rem; color: var(--ctp-rosewater);">
               {{ isSprintWeekend ? 'Sprint Weekend (10-Round Format)' : 'Grand Prix Weekend Format' }}
             </strong>
-            <span class="ctp-muted mono" style="font-size: 0.7rem;">
+            <span class="ctp-muted mono" style="font-size: 0.875rem;">
               {{ weekendSchedule.join(' → ') }}
             </span>
           </div>
@@ -1076,31 +1110,50 @@ watch(selectedTrackFolder, () => {
                     ? 'secondary'
                     : 'border'
               "
-              style="padding: 0 0.5rem;"
+              style="padding: 0 8px;"
               @click="handleWeekendStageClick(stage)"
             >
-              {{ stage }}{{ weekendState.completed[stage] ? ' ✓' : '' }}
+              {{ stage }}<i v-if="weekendState.completed[stage]" class="tiny" style="margin-left: 4px; vertical-align: middle;">check</i>
             </button>
           </div>
         </section>
 
         <article v-if="weekendState.lastSessionReport" class="ctp-card small-padding">
-          <div class="row middle-align" style="justify-content: space-between; margin-bottom: 0.35rem;">
-            <strong class="f1-display" style="color: var(--ctp-rosewater); font-size: 0.84rem;">
+          <div class="row middle-align" style="justify-content: space-between; margin-bottom: 6px;">
+            <strong class="f1-display" style="color: var(--ctp-rosewater); font-size: 0.875rem;">
               {{ weekendState.lastSessionReport.stage }} Classification — {{ weekendState.lastSessionReport.trackName }}
             </strong>
-            <span class="ctp-muted mono" style="font-size: 0.72rem;">
+            <span class="ctp-muted mono" style="font-size: 0.875rem;">
               {{ weekendState.lastSessionReport.drsAllDrivers ? 'DRS: Open (All Drivers) • ' : '' }}{{ weekendState.lastSessionReport.stage === 'QUALI' || weekendState.lastSessionReport.stage === 'SQ' ? 'Grid Applied' : 'Practice Telemetry Logged' }}
             </span>
           </div>
-          <div class="row wrap" style="gap: 0.35rem;">
+          <div class="row wrap" style="gap: 6px;">
             <span
               v-for="row in weekendState.lastSessionReport.classification.slice(0, 6)"
               :key="row.driverId"
               class="status-badge mono"
-              style="background: var(--ctp-crust); border: 1px solid var(--ctp-surface1); color: var(--ctp-text);"
+              :class="{ 'fastest-lap-report-pill': row.isFastestLap }"
+              :style="
+                row.isFastestLap
+                  ? 'background: rgba(180, 142, 240, 0.14); border: 1px solid rgba(180, 142, 240, 0.45); color: var(--ctp-text); display: inline-flex; align-items: center; gap: 6px;'
+                  : 'background: var(--ctp-crust); border: 1px solid var(--ctp-surface1); color: var(--ctp-text); display: inline-flex; align-items: center; gap: 6px;'
+              "
+              :title="
+                row.sectors
+                  ? `S1 ${formatSectorTime(row.sectors[0])}s • S2 ${formatSectorTime(row.sectors[1])}s • S3 ${formatSectorTime(row.sectors[2])}s`
+                  : row.lapTime
+              "
             >
-              P{{ row.pos }} {{ row.name.split(' ').pop() }} ({{ row.lapTime }})
+              <span v-if="row.isFastestLap" class="fastest-lap-badge">FL</span>
+              <span>P{{ row.pos }} {{ row.name.split(' ').pop() }} ({{ row.lapTime }})</span>
+              <span v-if="row.sectorColors" class="sector-bars" aria-label="Sector colors">
+                <span
+                  v-for="(c, idx) in row.sectorColors"
+                  :key="`rep-sec-${row.driverId}-${idx}`"
+                  class="sector-bar"
+                  :class="`sec-${c}`"
+                />
+              </span>
             </span>
           </div>
         </article>
@@ -1118,7 +1171,7 @@ watch(selectedTrackFolder, () => {
               @click="playerTeamId = team.id"
             >
               <span>{{ team.name.replace(/ F1 Team| Formula One Team/gi, '') }}</span>
-              <span class="mono ctp-muted" style="font-size: 0.72rem;">{{ team.car.avg }}</span>
+              <span class="mono ctp-muted" style="font-size: 0.875rem;">{{ team.car.avg }}</span>
             </button>
           </div>
 
@@ -1142,7 +1195,7 @@ watch(selectedTrackFolder, () => {
               <div class="slider-field">
                 <div class="slider-field-head">
                   <span>PU Durability</span>
-                  <div class="row middle-align" style="gap: 0.35rem;">
+                  <div class="row middle-align" style="gap: 6px;">
                     <input
                       v-if="editingStatKey === 'pu-durability'"
                       data-stat-key="pu-durability"
@@ -1166,7 +1219,7 @@ watch(selectedTrackFolder, () => {
                     >
                       {{ playerTeam.durability }}%
                     </button>
-                    <span class="mono ctp-muted" style="font-size: 0.72rem;">(~{{ expectedRaceEngineWear(playerTeam.durability) }}% wear • PU {{ playerTeam.enginesUsed || 1 }}/{{ MAX_SEASON_ENGINES }})</span>
+                    <span class="mono ctp-muted" style="font-size: 0.875rem;">(~{{ expectedRaceEngineWear(playerTeam.durability) }}% wear • PU {{ playerTeam.enginesUsed || 1 }}/{{ MAX_SEASON_ENGINES }})</span>
                   </div>
                 </div>
                 <input
@@ -1188,12 +1241,12 @@ watch(selectedTrackFolder, () => {
                 <div v-for="d in playerDrivers" :key="d.id" class="f1-driver-card">
                   <img :src="d.image" :alt="d.name" class="driver-fullbody-md" />
                   <div style="flex: 1; min-width: 0;">
-                    <div class="ctp-muted mono" style="font-size: 0.7rem;">Driver {{ d.seat }}</div>
-                    <div style="font-weight: 700; font-size: 0.92rem; margin-bottom: 0.15rem;">{{ d.name }}</div>
-                    <div class="mono" style="font-size: 0.75rem; color: var(--ctp-rosewater); margin-bottom: 0.25rem;">
+                    <div class="ctp-muted mono" style="font-size: 0.875rem;">Driver {{ d.seat }}</div>
+                    <div style="font-weight: 600; font-size: 0.875rem; margin-bottom: 2px;">{{ d.name }}</div>
+                    <div class="mono" style="font-size: 0.875rem; color: var(--ctp-rosewater); margin-bottom: 4px;">
                       OVR {{ d.ratings.overall }}
                     </div>
-                    <div style="margin-bottom: 0.45rem;">
+                    <div style="margin-bottom: 8px;">
                       <span
                         class="role-badge"
                         :class="roleClass(d.style)"
@@ -1203,8 +1256,8 @@ watch(selectedTrackFolder, () => {
                       </span>
                     </div>
 
-                    <div class="ctp-muted" style="font-size: 0.7rem; margin-bottom: 0.25rem;">Normal Tire</div>
-                    <div class="row wrap" style="gap: 0.35rem; margin-bottom: 0.25rem;">
+                    <div class="ctp-muted" style="font-size: 0.875rem; margin-bottom: 4px;">Normal Tire</div>
+                    <div class="row wrap" style="gap: 6px; margin-bottom: 4px;">
                       <button
                         v-for="tire in DRY_TIRES"
                         :key="tire.id"
@@ -1217,14 +1270,14 @@ watch(selectedTrackFolder, () => {
                         <img :src="tire.image" :alt="tire.name" />
                       </button>
                     </div>
-                    <div class="mono ctp-muted" style="font-size: 0.66rem; margin-bottom: 0.45rem;">
+                    <div class="mono ctp-muted" style="font-size: 0.875rem; margin-bottom: 8px;">
                       <strong :style="{ color: activeCircuitTires[d.normalTire]?.color }">{{ activeCircuitTires[d.normalTire]?.name }}</strong>:
                       {{ activeCircuitTires[d.normalTire]?.dryGrip }}× grip • {{ activeCircuitTires[d.normalTire]?.wearPerLap }}%/L (~{{ activeCircuitTires[d.normalTire]?.expectedLaps }}L) •
                       {{ TIRE_THERMAL_WINDOWS[d.normalTire]?.optMin }}–{{ TIRE_THERMAL_WINDOWS[d.normalTire]?.optMax }}°C
                     </div>
 
-                    <div class="ctp-muted" style="font-size: 0.7rem; margin-bottom: 0.25rem;">Rain Tire</div>
-                    <div class="row wrap" style="gap: 0.35rem; margin-bottom: 0.25rem;">
+                    <div class="ctp-muted" style="font-size: 0.875rem; margin-bottom: 4px;">Rain Tire</div>
+                    <div class="row wrap" style="gap: 6px; margin-bottom: 4px;">
                       <button
                         v-for="tire in WET_TIRES"
                         :key="tire.id"
@@ -1237,7 +1290,7 @@ watch(selectedTrackFolder, () => {
                         <img :src="tire.image" :alt="tire.name" />
                       </button>
                     </div>
-                    <div class="mono ctp-muted" style="font-size: 0.66rem;">
+                    <div class="mono ctp-muted" style="font-size: 0.875rem;">
                       <strong :style="{ color: TIRES[d.wetTire]?.color }">{{ TIRES[d.wetTire]?.name }}</strong>:
                       {{ TIRES[d.wetTire]?.wetGrip }}× wet • {{ TIRES[d.wetTire]?.wearPerLap }}%/L •
                       {{ TIRE_THERMAL_WINDOWS[d.wetTire]?.optMin }}–{{ TIRE_THERMAL_WINDOWS[d.wetTire]?.optMax }}°C
@@ -1249,11 +1302,11 @@ watch(selectedTrackFolder, () => {
           </div>
 
           <article class="ctp-card small-padding">
-            <div class="row middle-align" style="justify-content: space-between; margin-bottom: 0.4rem;">
-              <strong class="f1-display" style="color: var(--ctp-rosewater); font-size: 0.82rem;">
+            <div class="row middle-align" style="justify-content: space-between; margin-bottom: 6px;">
+              <strong class="f1-display" style="color: var(--ctp-rosewater); font-size: 0.875rem;">
                 Pirelli Compound Specifications — {{ currentTrack.country }}
               </strong>
-              <span class="ctp-muted mono" style="font-size: 0.7rem;">Grip • Wear/Lap • Stint Life • Optimal Temp</span>
+              <span class="ctp-muted mono" style="font-size: 0.875rem;">Grip • Wear/Lap • Stint Life • Optimal Temp</span>
             </div>
             <div class="tire-specs-grid">
               <div
@@ -1263,13 +1316,13 @@ watch(selectedTrackFolder, () => {
               >
                 <img :src="t.image" :alt="t.name" style="width: 28px; height: 28px; object-fit: contain;" />
                 <div style="min-width: 0;">
-                  <div style="font-weight: 700; font-size: 0.78rem;" :style="{ color: t.color }">
+                  <div style="font-weight: 600; font-size: 0.875rem;" :style="{ color: t.color }">
                     {{ t.name }} ({{ t.condition }})
                   </div>
-                  <div class="mono ctp-muted" style="font-size: 0.68rem;">
+                  <div class="mono ctp-muted" style="font-size: 0.875rem;">
                     Dry {{ t.dryGrip }}× • Wet {{ t.wetGrip }}× • {{ t.wearPerLap }}%/L (~{{ t.expectedLaps }}L)
                   </div>
-                  <div class="mono ctp-muted" style="font-size: 0.66rem;">
+                  <div class="mono ctp-muted" style="font-size: 0.875rem;">
                     Window: {{ TIRE_THERMAL_WINDOWS[t.id]?.optMin }}–{{ TIRE_THERMAL_WINDOWS[t.id]?.optMax }}°C
                   </div>
                 </div>
@@ -1288,7 +1341,7 @@ watch(selectedTrackFolder, () => {
                 type="button"
                 class="small"
                 :class="editTeamId === team.id ? 'primary' : 'border'"
-                style="padding: 0 0.55rem;"
+                style="padding: 0 8px;"
                 @click="editTeamId = team.id"
               >
                 {{ team.name.replace(/ F1 Team| Formula One Team/gi, '') }}
@@ -1298,7 +1351,7 @@ watch(selectedTrackFolder, () => {
           </div>
 
           <article v-if="editTeam" class="ctp-card">
-            <div class="lineup-target-tabs" style="margin-bottom: 0.9rem;">
+            <div class="lineup-target-tabs" style="margin-bottom: 16px;">
               <button
                 type="button"
                 class="small"
@@ -1371,22 +1424,22 @@ watch(selectedTrackFolder, () => {
             <div v-else-if="editSelectedDriver" class="f1-setup-split" style="align-items: flex-start;">
               <div style="text-align: center;">
                 <img :src="editSelectedDriver.image" :alt="editSelectedDriver.name" class="driver-fullbody-lg" />
-                <div style="margin-top: 0.5rem;">
+                <div style="margin-top: 8px;">
                   <span class="role-badge" :class="roleClass(editSelectedDriver.style)">
                     {{ editSelectedDriver.style?.label || 'Pace' }} • {{ editSelectedDriver.style?.tier || 'Mid' }}
                   </span>
                 </div>
-                <div class="ctp-muted" style="font-size: 0.7rem; margin-top: 0.3rem; line-height: 1.3;">
+                <div class="ctp-muted" style="font-size: 0.875rem; margin-top: 4px; line-height: 1.3;">
                   {{ editSelectedDriver.style?.summary }}
                 </div>
-                <div v-if="editDriverPreview" class="mono ctp-muted" style="font-size: 0.7rem; margin-top: 0.4rem;">
+                <div v-if="editDriverPreview" class="mono ctp-muted" style="font-size: 0.875rem; margin-top: 6px;">
                   Entry {{ editDriverPreview.entryKmh }} • Apex {{ editDriverPreview.apexKmh }} • Exit {{ editDriverPreview.exitKmh }} km/h
                 </div>
               </div>
               <div>
-                <div class="f1-sliders-2col" style="margin-bottom: 0.75rem;">
+                <div class="f1-sliders-2col" style="margin-bottom: 12px;">
                   <div>
-                    <label class="ctp-muted" style="font-size: 0.72rem; display: block; margin-bottom: 0.25rem;">Assign Seat Driver</label>
+                    <label class="ctp-muted" style="font-size: 0.875rem; display: block; margin-bottom: 4px;">Assign Seat Driver</label>
                     <GameSelect
                       :model-value="editSelectedDriver.id"
                       :options="driverSeatOptions"
@@ -1394,9 +1447,9 @@ watch(selectedTrackFolder, () => {
                       @update:model-value="(val) => swapDriverSeat(val, editTeam.id, editSelectedDriver.seat)"
                     />
                   </div>
-                  <div class="row" style="gap: 0.4rem;">
+                  <div class="row" style="gap: 6px;">
                     <div style="flex: 1;">
-                      <label class="ctp-muted" style="font-size: 0.72rem; display: block; margin-bottom: 0.25rem;">Name</label>
+                      <label class="ctp-muted" style="font-size: 0.875rem; display: block; margin-bottom: 4px;">Name</label>
                       <input
                         type="text"
                         :value="editSelectedDriver.name"
@@ -1406,7 +1459,7 @@ watch(selectedTrackFolder, () => {
                       />
                     </div>
                     <div style="width: 64px;">
-                      <label class="ctp-muted" style="font-size: 0.72rem; display: block; margin-bottom: 0.25rem;">#</label>
+                      <label class="ctp-muted" style="font-size: 0.875rem; display: block; margin-bottom: 4px;">#</label>
                       <input
                         type="number"
                         min="1"
@@ -1420,8 +1473,8 @@ watch(selectedTrackFolder, () => {
                   </div>
                 </div>
 
-                <div style="margin-bottom: 0.75rem;">
-                  <label class="ctp-muted" style="font-size: 0.72rem; display: block; margin-bottom: 0.25rem;">Driving Style Role</label>
+                <div style="margin-bottom: 12px;">
+                  <label class="ctp-muted" style="font-size: 0.875rem; display: block; margin-bottom: 4px;">Driving Style Role</label>
                   <GameSelect
                     :model-value="editSelectedDriver.styleOverride || 'auto'"
                     :options="styleRoleOptions"
@@ -1479,7 +1532,7 @@ watch(selectedTrackFolder, () => {
           <div class="cal-header-bar">
             <div class="cal-header-title">
               <h2 class="f1-display no-margin f1-section-h2" style="color: var(--ctp-rosewater);">2027 FIA Calendar</h2>
-              <span class="ctp-muted mono" style="font-size: 0.78rem;">{{ calendar.length }} Rounds</span>
+              <span class="ctp-muted mono" style="font-size: 0.875rem;">{{ calendar.length }} Rounds</span>
             </div>
             <div class="cal-header-actions">
               <button type="button" class="small border cal-ctrl-btn" @click="showCalendarImport = !showCalendarImport">
@@ -1494,7 +1547,7 @@ watch(selectedTrackFolder, () => {
           </div>
 
           <div v-if="showCalendarImport" class="cal-import-box">
-            <div class="field textarea border small" style="margin: 0 0 0.45rem;">
+            <div class="field textarea border small" style="margin: 0 0 8px;">
               <textarea
                 v-model="calendarImportText"
                 rows="3"
@@ -1503,7 +1556,7 @@ watch(selectedTrackFolder, () => {
             </div>
             <div class="cal-import-actions">
               <button type="button" class="small secondary cal-ctrl-btn" @click="handleImportCalendar">Apply Schedule</button>
-              <span v-if="calendarImportStatus" class="mono" style="font-size: 0.76rem; color: var(--ctp-green);">
+              <span v-if="calendarImportStatus" class="mono" style="font-size: 0.875rem; color: var(--ctp-green);">
                 {{ calendarImportStatus }}
               </span>
             </div>
@@ -1569,7 +1622,7 @@ watch(selectedTrackFolder, () => {
                   title="Pick dates on calendar"
                   @click="openCalendarDateModal(idx)"
                 >
-                  <i class="tiny" style="color: var(--ctp-red);">calendar_month</i>
+                  <i class="tiny">calendar_month</i>
                   <span>{{ formatCalendarDateBadge(item.date) }}</span>
                 </button>
 
@@ -1586,7 +1639,7 @@ watch(selectedTrackFolder, () => {
                 </label>
 
                 <span class="cal-rain-pill mono" title="Rain probability">
-                  <i class="tiny" style="color: var(--ctp-blue);">water_drop</i>
+                  <i class="tiny">water_drop</i>
                   {{ item.rainMin }}–{{ item.rainMax }}%
                 </span>
 
@@ -1643,11 +1696,11 @@ watch(selectedTrackFolder, () => {
         <!-- 1st, 2nd, 3rd FULL-BODY PODIUM STRIP -->
         <div v-if="!isTrackFullscreen" class="f1-podium-grid">
           <div v-for="(d, idx) in topThree" :key="d.id" class="podium-pill" style="justify-content: space-between;">
-            <div class="row middle-align" style="gap: 0.5rem; min-width: 0;">
+            <div class="row middle-align" style="gap: 8px; min-width: 0;">
               <strong
                 class="f1-display"
                 :style="{
-                  color: idx === 0 ? '#f9e2af' : idx === 1 ? '#f5e0dc' : '#fab387',
+                  color: idx === 0 ? '#d9a441' : idx === 1 ? '#eaeaeb' : '#f2a33c',
                   fontSize: '0.92rem',
                 }"
               >
@@ -1660,10 +1713,10 @@ watch(selectedTrackFolder, () => {
                 @click="openDriverModal(d.id)"
               />
               <div class="podium-driver-meta" style="min-width: 0; flex: 1;">
-                <div style="font-weight: 700; font-size: 0.84rem; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                <div style="font-weight: 600; font-size: 0.875rem; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                   {{ d.name }}
                 </div>
-                <div class="ctp-muted mono" style="font-size: 0.7rem;">
+                <div class="ctp-muted mono" style="font-size: 0.875rem;">
                   {{ d.position === 1 ? 'LEADER' : `+${d.gapSec.toFixed(1)}s` }}
                 </div>
                 <div class="role-subline" :class="roleClass(d.style)">
@@ -1688,28 +1741,29 @@ watch(selectedTrackFolder, () => {
             class="pitwall-card"
             :style="{ borderLeftColor: pd.teamColor }"
           >
-            <div class="row middle-align pitwall-card-head" style="justify-content: space-between; margin-bottom: 0.35rem;">
-              <div class="row wrap middle-align" style="gap: 0.35rem;">
-                <strong style="font-size: 0.82rem;">{{ pd.name }}</strong>
-                <span class="mono ctp-muted" style="font-size: 0.72rem;">P{{ pd.position }}</span>
-                <span v-if="pd.drsActive" class="status-badge" style="background: #a6e3a1; color: #11111b;">DRS</span>
-                <span v-if="pd.frontWingDamage" class="status-badge" style="background: #fab387; color: #11111b;">WING DMG</span>
+            <div class="row middle-align pitwall-card-head" style="justify-content: space-between; margin-bottom: 6px;">
+              <div class="row wrap middle-align" style="gap: 6px;">
+                <strong style="font-size: 0.875rem;">{{ pd.name }}</strong>
+                <span class="mono ctp-muted" style="font-size: 0.875rem;">P{{ pd.position }}</span>
+                <span v-if="pd.hasFastestLap" class="fastest-lap-badge" title="Current Fastest Lap in Session">FL</span>
+                <span v-if="pd.drsActive" class="status-badge" style="background: #4cc38a; color: #0b0b0c;">DRS</span>
+                <span v-if="pd.frontWingDamage" class="status-badge" style="background: #f2a33c; color: #0b0b0c;">Wing</span>
               </div>
-              <div class="mono" style="font-size: 0.76rem; color: var(--ctp-rosewater);">
+              <div class="mono" style="font-size: 0.875rem; color: var(--ctp-rosewater);">
                 <strong>{{ Math.round(pd.speedKmh) }} km/h</strong>
                 <span class="ctp-muted"> • G{{ pd.telemetry?.gear || 1 }} • {{ pd.telemetry?.rpm || 4800 }} RPM</span>
               </div>
             </div>
 
-            <div class="row middle-align" style="gap: 0.6rem; margin-bottom: 0.35rem; font-size: 0.68rem;">
+            <div class="row middle-align" style="gap: 8px; margin-bottom: 6px; font-size: 0.875rem;">
               <div style="flex: 1;">
                 <div class="row" style="justify-content: space-between;">
                   <span class="ctp-muted">THR {{ pd.telemetry?.throttlePct || 0 }}%</span>
-                  <span style="color: #f38ba8;">BRK {{ pd.telemetry?.brakePct || 0 }}%</span>
+                  <span style="color: #e05252;">BRK {{ pd.telemetry?.brakePct || 0 }}%</span>
                 </div>
                 <div class="tele-bar-track" style="display: flex;">
-                  <div :style="{ width: `${pd.telemetry?.throttlePct || 0}%`, background: '#a6e3a1', height: '100%' }" />
-                  <div :style="{ width: `${pd.telemetry?.brakePct || 0}%`, background: '#f38ba8', height: '100%' }" />
+                  <div :style="{ width: `${pd.telemetry?.throttlePct || 0}%`, background: '#4cc38a', height: '100%' }" />
+                  <div :style="{ width: `${pd.telemetry?.brakePct || 0}%`, background: '#e05252', height: '100%' }" />
                 </div>
               </div>
               <div style="flex: 1;">
@@ -1718,21 +1772,40 @@ watch(selectedTrackFolder, () => {
                   <span class="mono">{{ pd.telemetry?.tireTempC ?? 86 }}°C • {{ pd.telemetry?.fuelKg ?? 104 }}kg</span>
                 </div>
                 <div class="tele-bar-track">
-                  <div :style="{ width: `${pd.telemetry?.ersPct ?? 100}%`, background: '#89b4fa', height: '100%' }" />
+                  <div :style="{ width: `${pd.telemetry?.ersPct ?? 100}%`, background: '#5b9dd9', height: '100%' }" />
                 </div>
               </div>
             </div>
 
-            <div class="row middle-align pitwall-card-foot" style="justify-content: space-between; gap: 0.35rem;">
-              <span class="mono ctp-muted pitwall-tele-stats" style="font-size: 0.66rem;">
+            <div class="pitwall-sector-strip mono" :title="driverSectorTooltip(pd)">
+              <div class="pitwall-sectors-group">
+                <span
+                  v-for="sIdx in [0, 1, 2]"
+                  :key="`pw-sec-${pd.id}-${sIdx}`"
+                  class="pitwall-sector-pill"
+                  :class="`sec-${(pd.sectorColors && pd.sectorColors[sIdx]) || 'grey'}`"
+                >
+                  S{{ sIdx + 1 }} {{ formatSectorTime(pd.sectors?.[sIdx]) }}
+                </span>
+              </div>
+              <div class="pitwall-lap-times">
+                <span class="ctp-muted">LAST {{ formatLapTime(pd.lastLapSec) }}</span>
+                <span :class="{ 'fastest-lap-text': pd.hasFastestLap }">
+                  BEST {{ formatLapTime(pd.bestLapSec) }}
+                </span>
+              </div>
+            </div>
+
+            <div class="row middle-align pitwall-card-foot" style="justify-content: space-between; gap: 6px;">
+              <span class="mono ctp-muted pitwall-tele-stats" style="font-size: 0.875rem;">
                 Lat {{ pd.telemetry?.latG ?? 0 }}G • Long {{ pd.telemetry?.longG ?? 0 }}G • DF {{ pd.telemetry?.downforceN ?? 0 }}N
               </span>
-              <div class="row wrap pitwall-btn-group" style="gap: 0.24rem;">
+              <div class="row wrap pitwall-btn-group" style="gap: 4px;">
                 <button
                   type="button"
                   class="small pitwall-ctrl-btn"
                   :class="autoPitStrategy ? 'secondary' : 'border'"
-                  style="padding: 0 0.38rem; font-size: 0.64rem; min-height: 22px;"
+                  style="padding: 0 6px; font-size: 0.875rem; min-height: 22px;"
                   title="Toggle automatic pit wall tire & wing stops"
                   @click="toggleAutoPitStrategy"
                 >
@@ -1742,7 +1815,7 @@ watch(selectedTrackFolder, () => {
                   type="button"
                   class="small pitwall-ctrl-btn"
                   :class="!pd.manualErsOverride ? 'secondary' : 'border'"
-                  style="padding: 0 0.38rem; font-size: 0.64rem; min-height: 22px;"
+                  style="padding: 0 6px; font-size: 0.875rem; min-height: 22px;"
                   title="Automatic ERS switching (click after manual override to resume auto)"
                   @click="setDriverErsMode(pd.id, 'auto')"
                 >
@@ -1754,7 +1827,7 @@ watch(selectedTrackFolder, () => {
                   type="button"
                   class="small pitwall-ctrl-btn"
                   :class="pd.ersMode === mode.id ? 'primary' : 'border'"
-                  style="padding: 0 0.38rem; font-size: 0.64rem; min-height: 22px;"
+                  style="padding: 0 6px; font-size: 0.875rem; min-height: 22px;"
                   @click="setDriverErsMode(pd.id, mode.id)"
                 >
                   {{ mode.label }}
@@ -1780,7 +1853,7 @@ watch(selectedTrackFolder, () => {
             <!-- STAGE CONTENT ... -->
             <div v-if="!isTrackFullscreen" class="regional-banner regional-badge mono">
               <div class="regional-banner-left">
-                <span class="regional-badge-dot" :style="{ backgroundColor: '#f38ba8' }"></span>
+                <span class="regional-badge-dot" :style="{ backgroundColor: '#e05252' }"></span>
                 <strong
                   class="regional-track-link"
                   title="Click for Track Info"
@@ -1823,6 +1896,15 @@ watch(selectedTrackFolder, () => {
               <span>THR {{ zoomedTargetCar.throttlePct || 0 }}%</span>
               <span>BRK {{ zoomedTargetCar.brakePct || 0 }}%</span>
               <span :class="{ 'drs-on': zoomedTargetCar.drsActive }">{{ zoomedTargetCar.drsActive ? 'DRS' : 'DRS -' }}</span>
+              <span v-if="zoomedDriverState" class="sector-bars" :title="driverSectorTooltip(zoomedDriverState)">
+                <span
+                  v-for="(c, idx) in zoomedDriverState.sectorColors || ['grey', 'grey', 'grey']"
+                  :key="`spec-sec-${idx}`"
+                  class="sector-bar"
+                  :class="`sec-${c}`"
+                />
+              </span>
+              <span v-if="zoomedDriverState?.hasFastestLap" class="fastest-lap-badge">FL</span>
             </div>
 
             <svg
@@ -1877,7 +1959,7 @@ watch(selectedTrackFolder, () => {
                 v-if="scene3d.pitPointsStr"
                 :points="scene3d.pitPointsStr"
                 fill="none"
-                stroke="#f9e2af"
+                stroke="#d9a441"
                 stroke-opacity="0.72"
                 stroke-width="0.52"
                 stroke-dasharray="1.0 0.75"
@@ -1886,7 +1968,7 @@ watch(selectedTrackFolder, () => {
                 v-if="scene3d.pitLabelPt"
                 :x="scene3d.pitLabelPt.x.toFixed(2)"
                 :y="scene3d.pitLabelPt.y.toFixed(2)"
-                fill="#f9e2af"
+                fill="#d9a441"
                 font-size="1.25"
                 font-weight="800"
                 text-anchor="middle"
@@ -1925,7 +2007,7 @@ watch(selectedTrackFolder, () => {
                   <polygon
                     v-if="item.isYellowZone"
                     :points="item.roadPoints"
-                    fill="#f9e2af"
+                    fill="#d9a441"
                     fill-opacity="0.18"
                   />
                   <line
@@ -1944,7 +2026,7 @@ watch(selectedTrackFolder, () => {
                     :y1="item.centerLine.y1"
                     :x2="item.centerLine.x2"
                     :y2="item.centerLine.y2"
-                    stroke="#a6e3a1"
+                    stroke="#4cc38a"
                     stroke-width="1.2"
                     stroke-opacity="0.22"
                     stroke-linecap="round"
@@ -1973,19 +2055,19 @@ watch(selectedTrackFolder, () => {
                   stroke-linecap="round"
                 />
                 <g v-else-if="item.kind === 'gantry'">
-                  <line :x1="item.lx1" :y1="item.ly1" :x2="item.lx2" :y2="item.ly2" stroke="#9399b2" stroke-width="0.42" />
-                  <line :x1="item.rx1" :y1="item.ry1" :x2="item.rx2" :y2="item.ry2" stroke="#9399b2" stroke-width="0.42" />
+                  <line :x1="item.lx1" :y1="item.ly1" :x2="item.lx2" :y2="item.ly2" stroke="#7a7a80" stroke-width="0.42" />
+                  <line :x1="item.rx1" :y1="item.ry1" :x2="item.rx2" :y2="item.ry2" stroke="#7a7a80" stroke-width="0.42" />
                   <g :transform="`translate(${item.cx}, ${item.cy}) rotate(${item.angleDeg}) scale(${item.scale})`">
-                    <rect x="-4.8" y="-1.15" width="9.6" height="2.3" rx="0.35" fill="#13141f" stroke="#f38ba8" stroke-width="0.28" />
+                    <rect x="-4.8" y="-1.15" width="9.6" height="2.3" rx="0.35" fill="#13141f" stroke="#e05252" stroke-width="0.28" />
                     <circle
                       v-for="li in 5"
                       :key="`glight-${li}`"
                       :cx="(-2.4 + (li - 1) * 1.2).toFixed(1)"
                       cy="-0.72"
                       r="0.22"
-                      :fill="raceState.flagStatus === 'RED' || atSameStartPoint ? '#f38ba8' : raceState.safetyCar || raceState.vsc || raceState.flagStatus === 'YELLOW' ? '#f9e2af' : '#a6e3a1'"
+                      :fill="raceState.flagStatus === 'RED' || atSameStartPoint ? '#e05252' : raceState.safetyCar || raceState.vsc || raceState.flagStatus === 'YELLOW' ? '#d9a441' : '#4cc38a'"
                     />
-                    <text x="0" y="0.58" fill="#f5e0dc" font-size="1.26" font-weight="800" font-family="'Chakra Petch', ui-monospace, monospace" text-anchor="middle">
+                    <text x="0" y="0.58" fill="#eaeaeb" font-size="1.26" font-weight="800" font-family="'Chakra Petch', ui-monospace, monospace" text-anchor="middle">
                       {{ item.label }}
                     </text>
                   </g>
@@ -2008,14 +2090,14 @@ watch(selectedTrackFolder, () => {
                       height="3.04"
                       rx="0.82"
                       :fill="item.safetyCar.color"
-                      stroke="#11111b"
+                      stroke="#0b0b0c"
                       stroke-width="0.34"
                     />
                     <!-- GT Road car glasshouse / cabin -->
-                    <rect x="-1.25" y="-1.12" width="2.7" height="2.24" rx="0.5" fill="#181825" fill-opacity="0.84" />
+                    <rect x="-1.25" y="-1.12" width="2.7" height="2.24" rx="0.5" fill="#101011" fill-opacity="0.84" />
                     <!-- Twin headlights -->
-                    <circle cx="2.75" cy="-0.95" r="0.26" fill="#f9e2af" />
-                    <circle cx="2.75" cy="0.95" r="0.26" fill="#f9e2af" />
+                    <circle cx="2.75" cy="-0.95" r="0.26" fill="#d9a441" />
+                    <circle cx="2.75" cy="0.95" r="0.26" fill="#d9a441" />
                     <!-- Flashing roof lightbar -->
                     <rect x="-0.45" y="-0.92" width="0.82" height="1.84" rx="0.22" :fill="item.safetyCar.accent" />
                     <text
@@ -2053,7 +2135,7 @@ watch(selectedTrackFolder, () => {
                       height="3.1"
                       rx="0.55"
                       fill="none"
-                      stroke="#fab387"
+                      stroke="#f2a33c"
                       stroke-width="0.38"
                       stroke-dasharray="0.9 0.5"
                     />
@@ -2063,8 +2145,8 @@ watch(selectedTrackFolder, () => {
                       width="5.2"
                       height="2.36"
                       rx="0.4"
-                      :fill="item.car.status === 'DNF' || item.car.status === 'DSQ' ? '#45475a' : item.car.color"
-                      stroke="#11111b"
+                      :fill="item.car.status === 'DNF' || item.car.status === 'DSQ' ? '#28282b' : item.car.color"
+                      stroke="#0b0b0c"
                       stroke-width="0.32"
                     />
                     <rect
@@ -2079,7 +2161,7 @@ watch(selectedTrackFolder, () => {
                     <text
                       x="0.15"
                       y="0.58"
-                      :fill="item.car.status === 'DNF' || item.car.status === 'DSQ' ? '#cdd6f4' : item.car.textColor"
+                      :fill="item.car.status === 'DNF' || item.car.status === 'DSQ' ? '#eaeaeb' : item.car.textColor"
                       font-size="1.62"
                       font-weight="800"
                       font-family="'Chakra Petch', ui-monospace, monospace"
@@ -2092,7 +2174,7 @@ watch(selectedTrackFolder, () => {
                     v-if="item.atStart"
                     :x="(item.sx + 3.4 * item.scale).toFixed(2)"
                     :y="(item.sy + 0.6).toFixed(2)"
-                    fill="#f5e0dc"
+                    fill="#eaeaeb"
                     font-size="1.8"
                     font-weight="700"
                   >
@@ -2106,7 +2188,7 @@ watch(selectedTrackFolder, () => {
                 <text
                   :x="sp.x.toFixed(2)"
                   :y="sp.y.toFixed(2)"
-                  fill="#f9e2af"
+                  fill="#d9a441"
                   font-size="1.2"
                   font-weight="800"
                   text-anchor="middle"
@@ -2125,15 +2207,15 @@ watch(selectedTrackFolder, () => {
                   width="2.6"
                   height="1.45"
                   rx="0.3"
-                  fill="#11111b"
+                  fill="#0b0b0c"
                   fill-opacity="0.88"
-                  stroke="#f38ba8"
+                  stroke="#e05252"
                   stroke-width="0.22"
                 />
                 <text
                   :x="scene3d.speedTrapPin.x"
                   :y="scene3d.speedTrapPin.y + 0.25"
-                  fill="#f38ba8"
+                  fill="#e05252"
                   font-size="1.05"
                   font-weight="800"
                   text-anchor="middle"
@@ -2143,11 +2225,11 @@ watch(selectedTrackFolder, () => {
                 </text>
               </g>
               <g v-if="scene3d.highPin">
-                <circle :cx="scene3d.highPin.x" :cy="scene3d.highPin.y" r="0.95" fill="#f38ba8" stroke="#11111b" stroke-width="0.28" />
+                <circle :cx="scene3d.highPin.x" :cy="scene3d.highPin.y" r="0.95" fill="#e05252" stroke="#0b0b0c" stroke-width="0.28" />
                 <text
                   :x="scene3d.highPin.x"
                   :y="scene3d.highPin.y - 1.8"
-                  fill="#f38ba8"
+                  fill="#e05252"
                   font-size="1.5"
                   font-weight="800"
                   text-anchor="middle"
@@ -2159,11 +2241,11 @@ watch(selectedTrackFolder, () => {
                 </text>
               </g>
               <g v-if="scene3d.lowPin">
-                <circle :cx="scene3d.lowPin.x" :cy="scene3d.lowPin.y" r="0.88" fill="#89b4fa" stroke="#11111b" stroke-width="0.28" />
+                <circle :cx="scene3d.lowPin.x" :cy="scene3d.lowPin.y" r="0.88" fill="#5b9dd9" stroke="#0b0b0c" stroke-width="0.28" />
                 <text
                   :x="scene3d.lowPin.x"
                   :y="scene3d.lowPin.y + 2.8"
-                  fill="#89b4fa"
+                  fill="#5b9dd9"
                   font-size="1.5"
                   font-weight="800"
                   text-anchor="middle"
@@ -2181,12 +2263,12 @@ watch(selectedTrackFolder, () => {
                 <button
                   type="button"
                   class="small border cam-cycle-btn"
-                  style="padding: 0 0.42rem; min-height: 24px;"
+                  style="padding: 0 6px; min-height: 24px;"
                   aria-label="Cycle 3D camera angle"
                   title="Click to cycle 3D camera angle"
                   @click.stop="toggleMapZoom()"
                 >
-                  <i class="tiny" style="color: var(--ctp-red);">videocam</i>
+                  <i class="tiny">videocam</i>
                 </button>
                 <span
                   class="race-flag-pill"
@@ -2211,12 +2293,44 @@ watch(selectedTrackFolder, () => {
           <div class="timing-aside" style="position: relative;">
             <div class="timing-aside-head">
               <div class="timing-aside-title-group">
-                <strong class="f1-display" style="font-size: 0.84rem; color: var(--ctp-rosewater);">22 Grid Order</strong>
-                <span class="ctp-muted timing-aside-hint" style="font-size: 0.68rem;">Tap driver to spectate</span>
+                <strong class="f1-display" style="font-size: 0.875rem; color: var(--ctp-rosewater);">Grid order</strong>
+                <span class="ctp-muted timing-aside-hint" style="font-size: 0.875rem;">Tap driver to spectate</span>
               </div>
               <div class="lap-counter-overlay">
-                <span class="lap-counter-pill" style="font-size: 0.68rem;">
-                  LEADER LAP {{ raceState.currentLap }}/{{ activeLaps }}
+                <span class="lap-counter-pill" style="font-size: 0.875rem;">
+                  Leader lap {{ raceState.currentLap }}/{{ activeLaps }}
+                </span>
+              </div>
+            </div>
+
+            <div class="timing-fastest-bar mono">
+              <div
+                class="timing-fl-left"
+                :title="
+                  raceState.fastestLap
+                    ? `Fastest Lap: ${raceState.fastestLap.driverName} — ${raceState.fastestLap.lapTimeFormatted} on Lap ${raceState.fastestLap.lapNumber} (${raceState.fastestLap.purpleSectorsCount}/3 purple sectors${raceState.fastestLap.drsUsed ? ', DRS' : ''})`
+                    : 'Fastest Lap: No full lap completed yet'
+                "
+              >
+                <span class="fastest-lap-badge">FL</span>
+                <span v-if="raceState.fastestLap" class="fastest-lap-text">
+                  {{ shortLastName(raceState.fastestLap.driverName) }} {{ raceState.fastestLap.lapTimeFormatted }} (L{{ raceState.fastestLap.lapNumber }})
+                </span>
+                <span v-else class="ctp-muted">NO LAP SET</span>
+              </div>
+              <div class="timing-purple-sectors">
+                <span
+                  v-for="sIdx in [0, 1, 2]"
+                  :key="`pb-sec-${sIdx}`"
+                  class="timing-purple-chip"
+                  :class="{ active: raceState.sessionBestSectors?.[sIdx] != null }"
+                  :title="
+                    raceState.sessionBestSectorDrivers?.[sIdx]
+                      ? `Purple S${sIdx + 1}: ${raceState.sessionBestSectorDrivers[sIdx].driverName} — ${formatSectorTime(raceState.sessionBestSectors[sIdx])}s (Lap ${raceState.sessionBestSectorDrivers[sIdx].lap})`
+                      : `Sector ${sIdx + 1}: No time set yet`
+                  "
+                >
+                  S{{ sIdx + 1 }} {{ raceState.sessionBestSectors?.[sIdx] != null ? formatSectorTime(raceState.sessionBestSectors[sIdx]) : '--' }}
                 </span>
               </div>
             </div>
@@ -2227,19 +2341,19 @@ watch(selectedTrackFolder, () => {
                 :key="d.id"
                 class="timing-item spectate-row"
                 :class="{ spectating: zoomFollowDriverId === d.id }"
-                :style="d.teamId === playerTeamId ? { backgroundColor: 'rgba(243, 139, 168, 0.1)' } : {}"
+                :style="d.teamId === playerTeamId ? { backgroundColor: 'rgba(224, 82, 82, 0.1)' } : {}"
                 :title="`Spectate ${d.name} from every camera angle`"
                 @click="spectateDriver(d.id)"
               >
                 <div class="timing-item-left">
-                  <span class="position-badge mono" style="font-weight: 700; color: var(--ctp-rosewater); min-width: 2.2rem; text-align: right; margin-right: 0.5rem;">
+                  <span class="position-badge mono" style="font-weight: 600; color: var(--ctp-rosewater); min-width: 2.2rem; text-align: right; margin-right: 8px;">
                     {{ ordinal(d.position) }}
                   </span>
                   <span
                     class="team-tla-badge"
                     :class="{ seat2: d.seat === 2 }"
                     :style="{
-                      backgroundColor: TEAM_COLORS[d.teamId] || '#585b70',
+                      backgroundColor: TEAM_COLORS[d.teamId] || '#38383c',
                       color: TEAM_TEXT_COLORS[d.teamId] || '#ffffff',
                       opacity: d.status === 'DNF' || d.status === 'DSQ' ? 0.35 : 1,
                     }"
@@ -2254,20 +2368,43 @@ watch(selectedTrackFolder, () => {
                     :alt="d.team"
                     class="team-logo-inline"
                   />
-                  <span class="timing-driver-name" style="font-weight: 700; color: var(--ctp-text);">
+                  <span class="timing-driver-name" style="font-weight: 600; color: var(--ctp-text);">
                     {{ d.name }}
-                    <span class="driver-number" style="margin-left: 0.5rem; font-weight: 400; color: var(--ctp-subtext1); font-size: 0.85em;">#{{ d.number }}</span>
+                    <span class="driver-number" style="margin-left: 8px; font-weight: 400; color: var(--ctp-subtext1); font-size: 0.85em;">#{{ d.number }}</span>
                   </span>
                 </div>
 
                 <div class="timing-item-right">
+                  <!-- Fastest Lap Purple Badge -->
+                  <span
+                    v-if="d.hasFastestLap"
+                    class="fastest-lap-badge"
+                    :title="`Fastest Lap: ${formatLapTime(raceState.fastestLap?.lapTime)} (Lap ${raceState.fastestLap?.lapNumber})`"
+                  >
+                    FL
+                  </span>
+
+                  <!-- Live S1 / S2 / S3 Sector Timing Micro-Bars -->
+                  <div
+                    class="sector-bars"
+                    :title="driverSectorTooltip(d)"
+                    :aria-label="`${d.name} sector colors`"
+                  >
+                    <span
+                      v-for="sIdx in [0, 1, 2]"
+                      :key="`row-sec-${d.id}-${sIdx}`"
+                      class="sector-bar"
+                      :class="`sec-${(d.sectorColors && d.sectorColors[sIdx]) || 'grey'}`"
+                    />
+                  </div>
+
                   <!-- Grid Penalty - Enhanced Visibility -->
                   <span
                     v-if="d.gridPenaltyApplied > 0 && !raceState.running && raceState.currentLap === 0"
                     class="status-badge penalty-badge grid-penalty"
                     :title="`+${d.gridPenaltyApplied}-place Power Unit grid penalty applied`"
                   >
-                    <i class="tiny" style="margin-right: 0.2rem;">warning</i>+{{ d.gridPenaltyApplied }} GRID
+                    <i class="tiny" style="margin-right: 4px;">warning</i>+{{ d.gridPenaltyApplied }} GRID
                   </span>
 
                   <!-- Blue Flag Indicator -->
@@ -2287,7 +2424,7 @@ watch(selectedTrackFolder, () => {
                     class="status-badge penalty-badge wing-damage"
                     title="Front wing damaged — pit to replace nose cone"
                   >
-                    <i class="tiny" style="margin-right: 0.2rem;">build</i>WING
+                    <i class="tiny" style="margin-right: 4px;">build</i>WING
                   </span>
 
                   <!-- Track Limits Warnings (1-3 before the +3s penalty) -->
@@ -2296,7 +2433,7 @@ watch(selectedTrackFolder, () => {
                     class="status-badge penalty-badge track-warning"
                     :title="`Track limits warning ${d.trackLimitWarnings}/3 — 4th off-track is a +3s penalty`"
                   >
-                    <i class="tiny" style="margin-right: 0.2rem;">warning</i>{{ d.trackLimitWarnings }}/3
+                    <i class="tiny" style="margin-right: 4px;">warning</i>{{ d.trackLimitWarnings }}/3
                   </span>
 
                   <!-- Time Penalty - Enhanced Visibility -->
@@ -2305,7 +2442,7 @@ watch(selectedTrackFolder, () => {
                     class="status-badge penalty-badge time-penalty"
                     title="Stewards time penalty"
                   >
-                    <i class="tiny" style="margin-right: 0.2rem;">timer</i>+{{ d.penaltySec }}s
+                    <i class="tiny" style="margin-right: 4px;">timer</i>+{{ d.penaltySec }}s
                   </span>
 
                   <!-- Status Badges (DSQ, DNF, INJURED, etc.) -->
@@ -2314,21 +2451,21 @@ watch(selectedTrackFolder, () => {
                     class="status-badge penalty-badge status-flag dsq"
                     title="Black Flag — Disqualified from session"
                   >
-                    <i class="tiny" style="margin-right: 0.2rem;">flag</i>BLACK • DSQ
+                    <i class="tiny" style="margin-right: 4px;">flag</i>BLACK • DSQ
                   </span>
                   <span
                     v-else-if="d.status === 'DNF'"
                     class="status-badge penalty-badge status-flag dnf"
                     title="Did Not Finish"
                   >
-                    <i class="tiny" style="margin-right: 0.2rem;">error</i>DNF
+                    <i class="tiny" style="margin-right: 4px;">error</i>DNF
                   </span>
                   <span
                     v-else-if="d.status === 'INJURED'"
                     class="status-badge penalty-badge status-flag injured"
                     title="Driver Injured"
                   >
-                    <i class="tiny" style="margin-right: 0.2rem;">medical_services</i>INJURED
+                    <i class="tiny" style="margin-right: 4px;">medical_services</i>Injured
                   </span>
 
                   <!-- Gap Time -->
@@ -2341,7 +2478,7 @@ watch(selectedTrackFolder, () => {
                     <div
                       class="tire-wear-indicator"
                       style="position: relative; width: 42px; height: 10px;"
-                      :title="`${d.tire.toUpperCase()} • ${Math.round(d.tireWear)}% wear ${d.tireWear > 70 ? '⚠ CLIFF' : ''}`"
+                      :title="`${d.tire.toUpperCase()} • ${Math.round(d.tireWear)}% wear ${d.tireWear > 70 ? '· tire cliff' : ''}`"
                     >
                       <div
                         class="tire-wear-bg"
@@ -2359,7 +2496,7 @@ watch(selectedTrackFolder, () => {
                       </div>
                       <div
                         v-if="d.tireWear > 70"
-                        style="position: absolute; top: -2px; left: -2px; right: -2px; bottom: -2px; border-radius: 5px; border: 1.5px solid #f38ba8; animation: tireCliffPulse 0.8s ease-in-out infinite; pointer-events: none;"
+                        style="position: absolute; top: -2px; left: -2px; right: -2px; bottom: -2px; border-radius: 4px; border: 1px solid var(--ctp-red); pointer-events: none;"
                       />
                     </div>
                     <img
@@ -2379,9 +2516,9 @@ watch(selectedTrackFolder, () => {
         <!-- BROADCAST COMMENTARY (CROFTY & GUESTS) + RACE CONTROL LOG -->
         <div class="f1-logs-split">
           <article class="ctp-card small-padding f1-commentary-card">
-            <div class="row middle-align" style="justify-content: space-between; margin-bottom: 0.35rem;">
-              <strong class="f1-display" style="color: var(--ctp-rosewater); font-size: 0.88rem;">
-                <i class="tiny" style="color: var(--ctp-red);">mic</i> Live Commentary (Crofty &amp; Guests)
+            <div class="row middle-align" style="justify-content: space-between; margin-bottom: 6px;">
+              <strong class="f1-display" style="color: var(--ctp-rosewater); font-size: 0.875rem;">
+                <i class="tiny">mic</i> Live Commentary (Crofty &amp; Guests)
               </strong>
             </div>
 
@@ -2390,10 +2527,10 @@ watch(selectedTrackFolder, () => {
                 CROFTY &amp; ANT IN THE BOX — PRESS START RACE FOR LIGHTS OUT.
               </div>
               <div v-for="item in commentaryFeed" :key="item.id" class="log-row">
-                <span class="ctp-muted" style="font-size: 0.72rem; flex-shrink: 0;">L{{ String(item.lap).padStart(2, '0') }}</span>
+                <span class="ctp-muted" style="font-size: 0.875rem; flex-shrink: 0;">L{{ String(item.lap).padStart(2, '0') }}</span>
                 <strong
-                  style="font-size: 0.74rem; min-width: 58px; flex-shrink: 0;"
-                  :style="{ color: item.speaker?.color || '#f38ba8' }"
+                  style="font-size: 0.875rem; min-width: 58px; flex-shrink: 0;"
+                  :style="{ color: item.speaker?.color || '#e05252' }"
                 >
                   [{{ item.speaker?.tag || 'Crofty' }}]
                 </strong>
@@ -2403,11 +2540,11 @@ watch(selectedTrackFolder, () => {
           </article>
 
           <article v-if="!isTrackFullscreen" class="ctp-card small-padding">
-            <div class="row middle-align" style="justify-content: space-between; margin-bottom: 0.35rem;">
-              <strong class="f1-display" style="color: var(--ctp-rosewater); font-size: 0.88rem;">
-                <i class="tiny" style="color: var(--ctp-red);">terminal</i> Race Control Log
+            <div class="row middle-align" style="justify-content: space-between; margin-bottom: 6px;">
+              <strong class="f1-display" style="color: var(--ctp-rosewater); font-size: 0.875rem;">
+                <i class="tiny">terminal</i> Race Control Log
               </strong>
-              <span class="ctp-muted mono" style="font-size: 0.74rem;">
+              <span class="ctp-muted mono" style="font-size: 0.875rem;">
                 {{ currentTrack.name }} • {{ raceState.weatherLabel }}
               </span>
             </div>
@@ -2417,18 +2554,18 @@ watch(selectedTrackFolder, () => {
                 READY — PRESS START RACE.
               </div>
               <div v-for="entry in raceLog" :key="entry.id" class="log-row">
-                <span class="ctp-muted" style="font-size: 0.72rem; flex-shrink: 0;">[{{ entry.time }}]</span>
-                <strong style="font-size: 0.74rem; flex-shrink: 0; color: var(--ctp-rosewater);">L{{ String(entry.lap).padStart(2, '0') }}</strong>
+                <span class="ctp-muted" style="font-size: 0.875rem; flex-shrink: 0;">[{{ entry.time }}]</span>
+                <strong style="font-size: 0.875rem; flex-shrink: 0; color: var(--ctp-rosewater);">L{{ String(entry.lap).padStart(2, '0') }}</strong>
                 <strong
-                  style="font-size: 0.74rem; min-width: 72px; flex-shrink: 0;"
+                  style="font-size: 0.875rem; min-width: 72px; flex-shrink: 0;"
                   :style="{
                     color:
                       entry.category === 'DSQ' || entry.category === 'DNF' || entry.category === 'INJURY'
-                        ? '#f38ba8'
+                        ? '#e05252'
                         : entry.category === 'RAIN'
-                          ? '#89b4fa'
+                          ? '#5b9dd9'
                           : entry.category === 'FINISH'
-                            ? '#a6e3a1'
+                            ? '#4cc38a'
                             : 'var(--ctp-peach)',
                   }"
                 >
@@ -2448,11 +2585,11 @@ watch(selectedTrackFolder, () => {
         <h1 class="sr-only">2027 Formula 1 Constructors &amp; Drivers Standings</h1>
         <div class="f1-standings-split">
           <article class="ctp-card">
-            <h2 class="f1-display no-margin f1-section-h2" style="margin-bottom: 0.6rem; color: var(--ctp-rosewater);">
+            <h2 class="f1-display no-margin f1-section-h2" style="margin-bottom: 8px; color: var(--ctp-rosewater);">
               Constructors Championship
             </h2>
             <div class="standings-table-wrap">
-              <table class="border no-space standings-table" style="font-size: 0.82rem;">
+              <table class="border no-space standings-table" style="font-size: 0.875rem;">
                 <thead>
                   <tr>
                     <th>Pos</th>
@@ -2470,7 +2607,7 @@ watch(selectedTrackFolder, () => {
                     </td>
                     <td class="mono">{{ t.car.avg }}</td>
                     <td class="mono" :style="{ color: healthColor(t.engineHealth) }">{{ t.engineHealth.toFixed(1) }}%</td>
-                    <td class="mono" style="font-weight: 700;">{{ t.points }}</td>
+                    <td class="mono" style="font-weight: 600;">{{ t.points }}</td>
                   </tr>
                 </tbody>
               </table>
@@ -2478,11 +2615,11 @@ watch(selectedTrackFolder, () => {
           </article>
 
           <article class="ctp-card">
-            <h2 class="f1-display no-margin f1-section-h2" style="margin-bottom: 0.6rem; color: var(--ctp-rosewater);">
+            <h2 class="f1-display no-margin f1-section-h2" style="margin-bottom: 8px; color: var(--ctp-rosewater);">
               Drivers Championship
             </h2>
             <div class="standings-table-wrap" tabindex="0" aria-label="Drivers Championship Standings" style="max-height: 360px; overflow-y: auto;">
-              <table class="border no-space standings-table" style="font-size: 0.82rem;">
+              <table class="border no-space standings-table" style="font-size: 0.875rem;">
                 <thead>
                   <tr>
                     <th>Pos</th>
@@ -2500,10 +2637,10 @@ watch(selectedTrackFolder, () => {
                     </td>
                     <td class="mono">{{ d.ratings.overall }}</td>
                     <td>
-                      <span v-if="d.injured" class="status-badge" style="background: #f38ba8; color: #11111b;">INJURED</span>
-                      <span v-else class="status-badge" style="background: #a6e3a1; color: #11111b;">FIT</span>
+                      <span v-if="d.injured" class="status-badge" style="background: #e05252; color: #0b0b0c;">Injured</span>
+                      <span v-else class="status-badge" style="background: #4cc38a; color: #0b0b0c;">FIT</span>
                     </td>
-                    <td class="mono" style="font-weight: 700;">{{ d.seasonPoints }}</td>
+                    <td class="mono" style="font-weight: 600;">{{ d.seasonPoints }}</td>
                   </tr>
                 </tbody>
               </table>
@@ -2513,30 +2650,30 @@ watch(selectedTrackFolder, () => {
 
         <!-- OFFICIAL FIA GRAND PRIX & SPRINT POINTS TABLES -->
         <article class="ctp-card small-padding">
-          <div class="row wrap middle-align" style="justify-content: space-between; gap: 0.5rem;">
-            <strong class="f1-display" style="color: var(--ctp-rosewater); font-size: 0.86rem;">
+          <div class="row wrap middle-align" style="justify-content: space-between; gap: 8px;">
+            <strong class="f1-display" style="color: var(--ctp-rosewater); font-size: 0.875rem;">
               Official Championship Points System
             </strong>
-            <span class="ctp-muted mono" style="font-size: 0.72rem;">
+            <span class="ctp-muted mono" style="font-size: 0.875rem;">
               GP (P11–22: 0 pts) • Sprint (P9–22: 0 pts)
             </span>
           </div>
-          <div class="f1-standings-split" style="margin-top: 0.45rem;">
-            <div class="ctp-crust" style="padding: 0.45rem 0.6rem;">
-              <div style="font-weight: 700; font-size: 0.76rem; color: var(--ctp-red); margin-bottom: 0.25rem;">
+          <div class="f1-standings-split" style="margin-top: 8px;">
+            <div class="ctp-crust" style="padding: 8px 8px;">
+              <div style="font-weight: 600; font-size: 0.875rem; color: var(--ctp-red); margin-bottom: 4px;">
                 Grand Prix (Sunday Race)
               </div>
-              <div class="row wrap mono" style="gap: 0.35rem; font-size: 0.72rem;">
+              <div class="row wrap mono" style="gap: 6px; font-size: 0.875rem;">
                 <span v-for="(pts, idx) in GP_POINTS_TABLE" :key="`gp-pt-${idx}`">
                   P{{ idx + 1 }}: <strong>{{ pts }}</strong>
                 </span>
               </div>
             </div>
-            <div class="ctp-crust" style="padding: 0.45rem 0.6rem;">
-              <div style="font-weight: 700; font-size: 0.76rem; color: var(--ctp-peach); margin-bottom: 0.25rem;">
+            <div class="ctp-crust" style="padding: 8px 8px;">
+              <div style="font-weight: 600; font-size: 0.875rem; color: var(--ctp-peach); margin-bottom: 4px;">
                 Sprint (Saturday Race — 10 Sprint Rounds)
               </div>
-              <div class="row wrap mono" style="gap: 0.35rem; font-size: 0.72rem;">
+              <div class="row wrap mono" style="gap: 6px; font-size: 0.875rem;">
                 <span v-for="(pts, idx) in SPRINT_POINTS_TABLE" :key="`sp-pt-${idx}`">
                   P{{ idx + 1 }}: <strong>{{ pts }}</strong>
                 </span>
@@ -2549,7 +2686,7 @@ watch(selectedTrackFolder, () => {
           <article v-for="t in constructorStandings" :key="t.id" class="ctp-card">
             <div class="row middle-align" style="justify-content: space-between;">
               <h2 class="f1-display no-margin f1-section-h2" :style="{ color: TEAM_DISPLAY_COLORS[t.id] || t.color }">{{ t.name }}</h2>
-              <span class="ctp-muted" style="font-size: 0.72rem;">Click car to rotate</span>
+              <span class="ctp-muted" style="font-size: 0.875rem;">Click car to rotate</span>
             </div>
 
             <div
@@ -2565,8 +2702,8 @@ watch(selectedTrackFolder, () => {
               <div v-for="d in getTeamDriversForEditor(t.id)" :key="d.id" class="f1-driver-card">
                 <img :src="d.image" :alt="d.name" class="driver-fullbody-md clickable-img" @click="openDriverModal(d.id)" />
                 <div>
-                  <div style="font-weight: 700;">{{ d.name }}</div>
-                  <div class="mono" style="color: var(--ctp-red); font-size: 0.78rem; margin-bottom: 0.2rem;">OVR {{ d.ratings.overall }}</div>
+                  <div style="font-weight: 600;">{{ d.name }}</div>
+                  <div class="mono" style="color: var(--ctp-red); font-size: 0.875rem; margin-bottom: 4px;">OVR {{ d.ratings.overall }}</div>
                   <span class="role-badge" :class="roleClass(d.style)">
                     {{ d.style?.label || 'Pace' }}
                   </span>
@@ -2581,7 +2718,7 @@ watch(selectedTrackFolder, () => {
     <footer
       v-if="!isTrackFullscreen"
       class="mono ctp-muted"
-      style="text-align: center; font-size: 0.72rem; padding: 0.55rem 1rem 0.9rem; opacity: 0.85;"
+      style="text-align: center; font-size: 0.875rem; padding: 8px 16px 16px; opacity: 0.85;"
     >
       2027 Formula 1 Strategy &amp; Telemetry Simulator • Build {{ APP_VERSION }}
     </footer>
@@ -2591,12 +2728,12 @@ watch(selectedTrackFolder, () => {
       <dialog open class="ctp-dialog" @keydown.esc="closeModal">
       <!-- READ-ONLY FULL-BODY DRIVER TELEMETRY (UP-TO-DOWN STATS LIST) -->
       <div v-if="inspectModal.type === 'driver' && modalDriver">
-        <div class="row middle-align" style="justify-content: space-between; margin-bottom: 0.6rem;">
+        <div class="row middle-align" style="justify-content: space-between; margin-bottom: 8px;">
           <div>
             <h2 class="f1-display no-margin f1-section-h2">{{ modalDriver.name }}</h2>
             <div
               class="ctp-muted"
-              style="font-size: 0.8rem; cursor: pointer;"
+              style="font-size: 0.875rem; cursor: pointer;"
               @click="openTeamModal(modalDriver.teamId)"
             >
               D{{ modalDriver.seat }} • <span :style="{ color: TEAM_DISPLAY_COLORS[modalDriver.teamId] || modalDriver.teamColor, fontWeight: 700 }">{{ modalDriver.team }}</span>
@@ -2627,25 +2764,25 @@ watch(selectedTrackFolder, () => {
             </div>
             <div v-if="modalDriver.telemetry" class="stat-row">
               <span class="ctp-muted">Corner Speeds</span>
-              <strong class="mono" style="font-size: 0.76rem;">
+              <strong class="mono" style="font-size: 0.875rem;">
                 E {{ modalDriver.telemetry.entryKmh }} / A {{ modalDriver.telemetry.apexKmh }} / X {{ modalDriver.telemetry.exitKmh }} km/h
               </strong>
             </div>
             <div v-if="modalDriver.telemetry" class="stat-row">
               <span class="ctp-muted">Powertrain / ERS</span>
-              <strong class="mono" style="font-size: 0.76rem;">
+              <strong class="mono" style="font-size: 0.875rem;">
                 G{{ modalDriver.telemetry.gear || 1 }} • {{ modalDriver.telemetry.rpm || 4800 }} RPM • ERS {{ modalDriver.telemetry.ersPct ?? 100 }}%
               </strong>
             </div>
             <div v-if="modalDriver.telemetry" class="stat-row">
               <span class="ctp-muted">Thermals / Mass</span>
-              <strong class="mono" style="font-size: 0.76rem;">
+              <strong class="mono" style="font-size: 0.875rem;">
                 {{ modalDriver.telemetry.tireTempC ?? 86 }}°C • {{ modalDriver.telemetry.fuelKg ?? 104 }}kg • {{ modalDriver.telemetry.latG ?? 0 }}G
               </strong>
             </div>
             <div v-if="modalDriver.injured" class="stat-row">
               <span class="ctp-muted">Injury</span>
-              <strong style="color: var(--ctp-red); font-size: 0.78rem;">{{ modalDriver.injuryNote }}</strong>
+              <strong style="color: var(--ctp-red); font-size: 0.875rem;">{{ modalDriver.injuryNote }}</strong>
             </div>
             <div v-for="sf in DRIVER_STAT_FIELDS" :key="sf.key" class="stat-row">
               <span class="ctp-muted">{{ sf.label }}</span>
@@ -2655,11 +2792,11 @@ watch(selectedTrackFolder, () => {
         </div>
 
         <div v-if="modalDriverChart" class="telemetry-chart-box">
-          <div class="row middle-align" style="justify-content: space-between; margin-bottom: 0.25rem;">
-            <span class="ctp-muted mono" style="font-size: 0.7rem;">
+          <div class="row middle-align" style="justify-content: space-between; margin-bottom: 4px;">
+            <span class="ctp-muted mono" style="font-size: 0.875rem;">
               {{ currentTrack.name }} Corner Telemetry Trace (Entry → Apex → Exit)
             </span>
-            <span class="mono" style="font-size: 0.68rem; color: var(--ctp-rosewater);">
+            <span class="mono" style="font-size: 0.875rem; color: var(--ctp-rosewater);">
               Top {{ modalDriverChart.trace.topKmh }} • Apex {{ modalDriverChart.trace.apexKmh }} km/h
             </span>
           </div>
@@ -2667,7 +2804,7 @@ watch(selectedTrackFolder, () => {
             <polyline
               :points="modalDriverChart.basePoints"
               fill="none"
-              stroke="#585b70"
+              stroke="#38383c"
               stroke-width="1.4"
               stroke-dasharray="3 2"
             />
@@ -2680,7 +2817,7 @@ watch(selectedTrackFolder, () => {
               stroke-linejoin="round"
             />
           </svg>
-          <div class="ctp-muted" style="font-size: 0.68rem; margin-top: 0.2rem;">
+          <div class="ctp-muted" style="font-size: 0.875rem; margin-top: 4px;">
             {{ modalDriver.style?.summary }}
           </div>
         </div>
@@ -2688,10 +2825,10 @@ watch(selectedTrackFolder, () => {
 
       <!-- READ-ONLY TEAM CAR MODAL (CLICK CAR IMAGE TO ROTATE + VERTICAL STATS LIST) -->
       <div v-else-if="inspectModal.type === 'team' && modalTeam">
-        <div class="row middle-align" style="justify-content: space-between; margin-bottom: 0.5rem;">
+        <div class="row middle-align" style="justify-content: space-between; margin-bottom: 8px;">
           <div>
             <h2 class="f1-display no-margin f1-section-h2" :style="{ color: TEAM_DISPLAY_COLORS[modalTeam.id] || modalTeam.color }">{{ modalTeam.name }}</h2>
-            <span class="ctp-muted" style="font-size: 0.72rem;">Click car image to change angle ({{ liveryModalAngle }})</span>
+            <span class="ctp-muted" style="font-size: 0.875rem;">Click car image to change angle ({{ liveryModalAngle }})</span>
           </div>
           <button type="button" class="small border" @click="closeModal"><i class="tiny">close</i></button>
         </div>
@@ -2740,10 +2877,10 @@ watch(selectedTrackFolder, () => {
 
       <!-- CIRCUIT FEATURES MODAL (VERTICAL STACK) -->
       <div v-else-if="inspectModal.type === 'track'">
-        <div class="row middle-align" style="justify-content: space-between; margin-bottom: 0.5rem;">
+        <div class="row middle-align" style="justify-content: space-between; margin-bottom: 8px;">
           <div>
             <h2 class="f1-display no-margin f1-section-h2">{{ currentTrack.name }}</h2>
-            <div class="ctp-muted" style="font-size: 0.78rem;">{{ currentTrack.location }}, {{ currentTrack.country }}</div>
+            <div class="ctp-muted" style="font-size: 0.875rem;">{{ currentTrack.location }}, {{ currentTrack.country }}</div>
           </div>
           <button type="button" class="small border" @click="closeModal"><i class="tiny">close</i></button>
         </div>
@@ -2779,7 +2916,7 @@ watch(selectedTrackFolder, () => {
           </div>
         </div>
 
-        <div class="row wrap tiny-margin" style="justify-content: space-between; gap: 0.4rem; margin-inline: 0 !important;">
+        <div class="row wrap tiny-margin" style="justify-content: space-between; gap: 6px; margin-inline: 0 !important;">
           <button
             v-if="currentCalendarEntry?.sprint"
             type="button"
@@ -2797,8 +2934,8 @@ watch(selectedTrackFolder, () => {
 
       <!-- TIRE COMPOUND MODAL (VERTICAL STACK) -->
       <div v-else-if="inspectModal.type === 'tire' && modalTire">
-        <div class="row middle-align" style="justify-content: space-between; margin-bottom: 0.5rem;">
-          <div class="row middle-align" style="gap: 0.55rem;">
+        <div class="row middle-align" style="justify-content: space-between; margin-bottom: 8px;">
+          <div class="row middle-align" style="gap: 8px;">
             <img :src="modalTire.image" :alt="modalTire.name" style="width: 40px; height: 40px; object-fit: contain;" />
             <h2 class="f1-display no-margin f1-section-h2" :style="{ color: modalTire.color }">Pirelli {{ modalTire.name }}</h2>
           </div>
@@ -2837,10 +2974,10 @@ watch(selectedTrackFolder, () => {
         </div>
 
         <div v-if="modalDriver" class="small-margin" style="margin-inline: 0 !important;">
-          <div class="ctp-muted" style="font-size: 0.76rem; margin-bottom: 0.35rem;">
+          <div class="ctp-muted" style="font-size: 0.875rem; margin-bottom: 6px;">
             Switch tire for <strong>{{ modalDriver.name }}</strong>{{ modalDriver.frontWingDamage ? ' (Also replaces damaged Front Wing)' : '' }}:
           </div>
-          <div class="row wrap" style="gap: 0.45rem;">
+          <div class="row wrap" style="gap: 8px;">
             <button
               v-for="tire in CIRCUIT_TIRE_LIST"
               :key="tire.id"
@@ -2858,25 +2995,25 @@ watch(selectedTrackFolder, () => {
 
       <!-- INTERACTIVE VISUAL CALENDAR DATE-RANGE PICKER MODAL -->
       <div v-else-if="inspectModal.type === 'calendarDate' && activePickerRound">
-        <div class="row middle-align" style="justify-content: space-between; margin-bottom: 0.55rem;">
+        <div class="row middle-align" style="justify-content: space-between; margin-bottom: 8px;">
           <div>
             <h2 class="f1-display no-margin f1-section-h2" style="color: var(--ctp-rosewater);">
               R{{ String(activePickerRound.round).padStart(2, '0') }} • {{ activePickerRound.name }}
             </h2>
-            <div class="mono ctp-muted" style="font-size: 0.74rem;">
+            <div class="mono ctp-muted" style="font-size: 0.875rem;">
               Selected: <strong style="color: var(--ctp-text);">{{ calPickerStart }}</strong> to <strong style="color: var(--ctp-text);">{{ calPickerEnd }}</strong>
             </div>
           </div>
           <button type="button" class="small border" @click="closeModal"><i class="tiny">close</i></button>
         </div>
 
-        <div class="row wrap middle-align" style="justify-content: space-between; gap: 0.4rem; margin-bottom: 0.55rem;">
-          <div class="row" style="gap: 0.25rem;">
+        <div class="row wrap middle-align" style="justify-content: space-between; gap: 6px; margin-bottom: 8px;">
+          <div class="row" style="gap: 4px;">
             <button
               type="button"
               class="small"
               :class="calPickerMode === 'weekend' ? 'primary' : 'border'"
-              style="padding: 0 0.55rem; font-size: 0.72rem;"
+              style="padding: 0 8px; font-size: 0.875rem;"
               @click="calPickerMode = 'weekend'; calPickerAwaitingEnd = false"
             >
               3-Day GP (Fri–Sun)
@@ -2885,19 +3022,19 @@ watch(selectedTrackFolder, () => {
               type="button"
               class="small"
               :class="calPickerMode === 'range' ? 'primary' : 'border'"
-              style="padding: 0 0.55rem; font-size: 0.72rem;"
+              style="padding: 0 8px; font-size: 0.875rem;"
               @click="calPickerMode = 'range'; calPickerAwaitingEnd = false"
             >
               Custom Range
             </button>
           </div>
-          <span v-if="calPickerMode === 'range' && calPickerAwaitingEnd" class="mono" style="font-size: 0.7rem; color: var(--ctp-yellow);">
+          <span v-if="calPickerMode === 'range' && calPickerAwaitingEnd" class="mono" style="font-size: 0.875rem; color: var(--ctp-yellow);">
             Click end date...
           </span>
         </div>
 
         <div class="cal-nav-bar">
-          <button type="button" class="small border" style="padding: 0 0.45rem;" aria-label="Previous Month" @click="shiftCalendarMonth(-1)">
+          <button type="button" class="small border" style="padding: 0 8px;" aria-label="Previous Month" @click="shiftCalendarMonth(-1)">
             <i class="tiny">chevron_left</i>
           </button>
           <div class="cal-nav-selects">
@@ -2918,7 +3055,7 @@ watch(selectedTrackFolder, () => {
               />
             </div>
           </div>
-          <button type="button" class="small border" style="padding: 0 0.45rem;" aria-label="Next Month" @click="shiftCalendarMonth(1)">
+          <button type="button" class="small border" style="padding: 0 8px;" aria-label="Next Month" @click="shiftCalendarMonth(1)">
             <i class="tiny">chevron_right</i>
           </button>
         </div>
@@ -2965,7 +3102,7 @@ watch(selectedTrackFolder, () => {
               class="cal-iso-input mono"
               @change="commitCalendarDateRange($event.target.value, calPickerEnd)"
             />
-            <span class="ctp-muted">→</span>
+            <span class="ctp-muted" style="font-size: 0.875rem;">to</span>
             <input
               type="date"
               :value="calPickerEnd"
@@ -2980,21 +3117,21 @@ watch(selectedTrackFolder, () => {
 
       <!-- F1 RULES & WEEKEND EXPLAINED MODAL -->
       <div v-else-if="inspectModal.type === 'rules'">
-        <div class="row middle-align" style="justify-content: space-between; margin-bottom: 0.6rem;">
+        <div class="row middle-align" style="justify-content: space-between; margin-bottom: 8px;">
           <h2 class="f1-display no-margin f1-section-h2" style="color: var(--ctp-rosewater);">F1 Explained — Rules &amp; Weekend Format</h2>
           <button type="button" class="small border" @click="closeModal"><i class="tiny">close</i></button>
         </div>
-        <div class="stat-stack" style="gap: 0.55rem;">
+        <div class="stat-stack" style="gap: 8px;">
           <div
             v-for="rule in F1_RULES_EXPLAINED"
             :key="rule.title"
             class="ctp-crust"
-            style="padding: 0.55rem 0.65rem;"
+            style="padding: 8px 12px;"
           >
-            <div style="font-weight: 700; font-size: 0.82rem; color: var(--ctp-red); margin-bottom: 0.2rem;">
+            <div style="font-weight: 600; font-size: 0.875rem; color: var(--ctp-red); margin-bottom: 4px;">
               {{ rule.title }}
             </div>
-            <div class="ctp-muted" style="font-size: 0.76rem; line-height: 1.4;">
+            <div class="ctp-muted" style="font-size: 0.875rem; line-height: 1.4;">
               {{ rule.body }}
             </div>
           </div>

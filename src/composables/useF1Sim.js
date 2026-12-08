@@ -54,9 +54,56 @@ export const F1_CAR_LENGTH_M = 5.5
 export const SC_MAX_CAR_LENGTHS = 10
 export const SAFETY_CAR_FLEET = [
   { make: 'ASTON', brand: 'Aston Martin Vantage', shortLabel: 'SC·AM', color: '#006f62', accent: '#cde600' },
-  { make: 'MERC', brand: 'Mercedes-AMG GT', shortLabel: 'SC·MB', color: '#d8dee9', accent: '#f38ba8' },
+  { make: 'MERC', brand: 'Mercedes-AMG GT', shortLabel: 'SC·MB', color: '#d8dee9', accent: '#e05252' },
 ]
 export const MIN_STAT = 1
+export const SECTOR_SPLIT_FRACS = [0.333, 0.667]
+
+/**
+ * Determine official F1 timing color for a single sector time.
+ * - purple: fastest time in that specific sector set by ANY driver in the session
+ * - green: personal best time for this specific driver (not session-fastest)
+ * - yellow: slower than the driver's own personal best in that sector
+ * - grey: no sector time has been set yet
+ */
+export function getSectorColor(sectorTime, personalBestSector, sessionBestSector) {
+  if (sectorTime === null || sectorTime === undefined || !Number.isFinite(sectorTime)) {
+    return 'grey'
+  }
+  if (
+    sessionBestSector !== null &&
+    sessionBestSector !== undefined &&
+    Number.isFinite(sessionBestSector) &&
+    sectorTime <= sessionBestSector + 1e-6
+  ) {
+    return 'purple'
+  }
+  if (
+    personalBestSector !== null &&
+    personalBestSector !== undefined &&
+    Number.isFinite(personalBestSector) &&
+    sectorTime <= personalBestSector + 1e-6
+  ) {
+    return 'green'
+  }
+  return 'yellow'
+}
+
+export function formatLapTime(totalSec) {
+  if (totalSec === null || totalSec === undefined || !Number.isFinite(totalSec) || totalSec <= 0) {
+    return '--:--.---'
+  }
+  const mins = Math.floor(totalSec / 60)
+  const secs = totalSec % 60
+  return `${mins}:${secs.toFixed(3).padStart(6, '0')}`
+}
+
+export function formatSectorTime(sec) {
+  if (sec === null || sec === undefined || !Number.isFinite(sec) || sec <= 0) {
+    return '--.---'
+  }
+  return sec.toFixed(3)
+}
 
 export function clampStat(value, min = MIN_STAT, max = MAX_STAT) {
   const num = Number(value)
@@ -228,6 +275,20 @@ export function useF1Sim() {
       slowYellowCooldownSec: -30,
       tireTempC: 86,
       fuelKg: 104,
+      sectors: [null, null, null],
+      bestSectors: [null, null, null],
+      sectorColors: ['grey', 'grey', 'grey'],
+      lastLapSec: null,
+      bestLapSec: null,
+      bestLapNumber: null,
+      hasFastestLap: false,
+      drsUsedOnLap: false,
+      _timingLap: 0,
+      _timingNextSector: 1,
+      _sectorStartRaceSec: 0,
+      _lapStartRaceSec: 0,
+      _lapSectorTimes: [null, null, null],
+      _lapSectorsValid: [false, false, false],
       telemetry: {
         speedKmh: 0,
         gear: 1,
@@ -287,6 +348,10 @@ export function useF1Sim() {
     flagHazardKind: '',
     blueFlagCount: 0,
     maxDnfs: MAX_RACE_DNF_LIMIT,
+    sessionBestSectors: [null, null, null],
+    sessionBestSectorDrivers: [null, null, null],
+    fastestLap: null,
+    fastestLapHistory: [],
   })
 
   const weekendState = reactive({
@@ -308,6 +373,7 @@ export function useF1Sim() {
   let lastSafetyCarClearedSec = -120
   let lastVscTriggeredSec = -90
   let lastGiveBackLogSec = -10
+  let lastFastestLapCommentarySec = -20
   const pairPassCooldown = new Map()
   let timerId = null
 
@@ -460,7 +526,7 @@ export function useF1Sim() {
           angle: pt.angleDeg + (d.yawWiggle || 0),
           color: d.teamColor,
           textColor: TEAM_TEXT_COLORS[d.teamId] || '#ffffff',
-          accent: TEAM_ACCENTS[d.teamId] || '#11111b',
+          accent: TEAM_ACCENTS[d.teamId] || '#0b0b0c',
           position: d.position,
           isPlayer: d.teamId === playerTeam.value?.id,
           status: d.status,
@@ -558,12 +624,6 @@ export function useF1Sim() {
     return pref
   }
 
-  function formatLapTime(totalSec) {
-    const mins = Math.floor(totalSec / 60)
-    const secs = totalSec % 60
-    return `${mins}:${secs.toFixed(3).padStart(6, '0')}`
-  }
-
   function countRaceDnfs() {
     return driverStates.value.filter((x) => x.status === 'DNF').length
   }
@@ -634,8 +694,20 @@ export function useF1Sim() {
 
     // DRS is available to ALL drivers during qualifying and practice sessions
     const classification = ranked.map(({ d, qScore }, idx) => {
+      const team = teamStates[d.teamId]
       const deltaSec = Math.max(0, (topScore - qScore) * 0.14 + idx * 0.035)
       const lapSec = baseLapSec * (isQuali ? 0.948 : 0.978) + deltaSec
+      const aeroBias = (((team?.car?.aero || 82) + (d.ratings.corner_entry || 82)) - 164) * 0.00045
+      const powerBias = (((team?.car?.engine || 82) + (d.ratings.late_braking || 82)) - 164) * 0.00045
+      const w1 = Math.max(0.29, 0.333 - aeroBias + (Math.random() - 0.5) * 0.012)
+      const w2 = Math.max(0.29, 0.334 + (aeroBias - powerBias) * 0.5 + (Math.random() - 0.5) * 0.012)
+      const w3 = Math.max(0.29, 0.333 - powerBias + (Math.random() - 0.5) * 0.012)
+      const wSum = w1 + w2 + w3
+      const sectors = [
+        (lapSec * w1) / wSum,
+        (lapSec * w2) / wSum,
+        (lapSec * w3) / wSum,
+      ]
       let segment = stage
       if (isQuali) {
         segment = idx < 10 ? 'Q3' : idx < 17 ? 'Q2 (KO)' : 'Q1 (KO)'
@@ -648,11 +720,22 @@ export function useF1Sim() {
         teamColor: d.teamColor,
         lapSec,
         lapTime: formatLapTime(lapSec),
+        sectors,
         gap: idx === 0 ? 'POLE' : `+${deltaSec.toFixed(3)}s`,
         segment,
         drsOpen: true,
+        isFastestLap: idx === 0,
       }
     })
+
+    const sessionBestSectors = [0, 1, 2].map((sIdx) =>
+      Math.min(...classification.map((c) => c.sectors[sIdx])),
+    )
+    for (const row of classification) {
+      row.sectorColors = [0, 1, 2].map((sIdx) =>
+        getSectorColor(row.sectors[sIdx], row.sectors[sIdx], sessionBestSectors[sIdx]),
+      )
+    }
 
     weekendState.stage = stage
     weekendState.completed[stage] = true
@@ -660,6 +743,18 @@ export function useF1Sim() {
       stage,
       trackName: track.name,
       drsAllDrivers: true,
+      sessionBestSectors,
+      fastestLap: classification[0]
+        ? {
+            driverId: classification[0].driverId,
+            driverName: classification[0].name,
+            teamColor: classification[0].teamColor,
+            lapSec: classification[0].lapSec,
+            lapTime: classification[0].lapTime,
+            sectors: classification[0].sectors,
+            sectorColors: classification[0].sectorColors,
+          }
+        : null,
       classification,
     }
 
@@ -738,6 +833,10 @@ export function useF1Sim() {
     raceState.flagZoneLapFrac = null
     raceState.flagHazardKind = ''
     raceState.blueFlagCount = 0
+    raceState.sessionBestSectors = [null, null, null]
+    raceState.sessionBestSectorDrivers = [null, null, null]
+    raceState.fastestLap = null
+    raceState.fastestLapHistory = []
     raceState.maxDnfs = Math.random() < 0.5 ? MIN_RACE_DNF_LIMIT : MAX_RACE_DNF_LIMIT
     rollSub80RarityForGrid(!preserveQualiGrid)
     raceLog.value = []
@@ -749,6 +848,7 @@ export function useF1Sim() {
     lastSafetyCarClearedSec = -120
     lastVscTriggeredSec = -90
     lastGiveBackLogSec = -10
+    lastFastestLapCommentarySec = -20
     pairPassCooldown.clear()
     weekendState.stage = sessionType.value === 'SPRINT' ? 'SPRINT' : 'GP'
 
@@ -842,6 +942,20 @@ export function useF1Sim() {
       d.pitWearOffset = (Math.random() - 0.5) * 7 // natural undercut vs overcut pit window spread
       d.tireTempC = initWet >= 26 ? 68 : 88
       d.fuelKg = initFuelKg
+      d.sectors = [null, null, null]
+      d.bestSectors = [null, null, null]
+      d.sectorColors = ['grey', 'grey', 'grey']
+      d.lastLapSec = null
+      d.bestLapSec = null
+      d.bestLapNumber = null
+      d.hasFastestLap = false
+      d.drsUsedOnLap = false
+      d._timingLap = 0
+      d._timingNextSector = 1
+      d._sectorStartRaceSec = 0
+      d._lapStartRaceSec = 0
+      d._lapSectorTimes = [null, null, null]
+      d._lapSectorsValid = [false, false, false]
       d.telemetry = {
         speedKmh: 0,
         gear: 1,
@@ -1106,7 +1220,190 @@ export function useF1Sim() {
   function sectorFromLapFrac(lapFrac) {
     if (!Number.isFinite(lapFrac)) return 0
     const f = ((lapFrac % 1) + 1) % 1
-    return f < 0.333 ? 1 : f < 0.667 ? 2 : 3
+    return f < SECTOR_SPLIT_FRACS[0] ? 1 : f < SECTOR_SPLIT_FRACS[1] ? 2 : 3
+  }
+
+  function refreshAllSectorColorsAndFastestLap() {
+    const flDriverId = raceState.fastestLap?.driverId || null
+    for (const drv of driverStates.value) {
+      drv.sectorColors = [0, 1, 2].map((sIdx) =>
+        getSectorColor(
+          drv.sectors?.[sIdx] ?? null,
+          drv.bestSectors?.[sIdx] ?? null,
+          raceState.sessionBestSectors[sIdx] ?? null,
+        ),
+      )
+      drv.hasFastestLap = Boolean(flDriverId && drv.id === flDriverId)
+    }
+    if (raceState.fastestLap) {
+      const holder = driverStates.value.find((drv) => drv.id === raceState.fastestLap.driverId)
+      if (holder) {
+        raceState.fastestLap.sectorColors = [0, 1, 2].map((sIdx) =>
+          getSectorColor(
+            raceState.fastestLap.sectors?.[sIdx] ?? null,
+            holder.bestSectors?.[sIdx] ?? null,
+            raceState.sessionBestSectors[sIdx] ?? null,
+          ),
+        )
+      }
+    }
+  }
+
+  function updateDriverSectorTiming(d, prevProgress, newProgress, tickStartRaceSec, raceDt, realLapSec, totalLaps) {
+    if (!Number.isFinite(newProgress) || !Number.isFinite(prevProgress)) return
+    if (d.drsActive) {
+      d.drsUsedOnLap = true
+    }
+    const minPlausibleSectorSec = Math.max(4.0, realLapSec * 0.14)
+    const span = Math.max(1e-6, newProgress - prevProgress)
+
+    while (d._timingLap < totalLaps) {
+      const targetFrac =
+        d._timingNextSector === 1
+          ? SECTOR_SPLIT_FRACS[0]
+          : d._timingNextSector === 2
+            ? SECTOR_SPLIT_FRACS[1]
+            : 1.0
+      const targetProgress = d._timingLap + targetFrac
+      if (newProgress < targetProgress) break
+
+      const validCrossing = prevProgress < targetProgress && newProgress > prevProgress
+      const frac = validCrossing
+        ? Math.min(1, Math.max(0, (targetProgress - prevProgress) / span))
+        : 1
+      const crossRaceSec = tickStartRaceSec + raceDt * frac
+      const rawSectorSec = crossRaceSec - d._sectorStartRaceSec
+      const secIdx = d._timingNextSector - 1
+      const isValidSector = validCrossing && Number.isFinite(rawSectorSec) && rawSectorSec >= minPlausibleSectorSec
+
+      if (secIdx === 0) {
+        // Completing S1 of a new lap clears S2/S3 from the previous lap to grey ("no time set yet" for this lap)
+        if (isValidSector) {
+          d.sectors = [rawSectorSec, null, null]
+          d._lapSectorTimes = [rawSectorSec, null, null]
+          d._lapSectorsValid = [true, false, false]
+        } else {
+          d.sectors = [null, null, null]
+          d._lapSectorTimes = [null, null, null]
+          d._lapSectorsValid = [false, false, false]
+        }
+      } else if (secIdx === 1) {
+        if (isValidSector) {
+          d.sectors = [d.sectors[0], rawSectorSec, null]
+          d._lapSectorTimes[1] = rawSectorSec
+          d._lapSectorsValid[1] = true
+        } else {
+          d.sectors = [d.sectors[0], null, null]
+          d._lapSectorTimes[1] = null
+          d._lapSectorsValid[1] = false
+        }
+      } else {
+        if (isValidSector) {
+          d.sectors = [d.sectors[0], d.sectors[1], rawSectorSec]
+          d._lapSectorTimes[2] = rawSectorSec
+          d._lapSectorsValid[2] = true
+        } else {
+          d.sectors = [d.sectors[0], d.sectors[1], null]
+          d._lapSectorTimes[2] = null
+          d._lapSectorsValid[2] = false
+        }
+      }
+
+      if (isValidSector) {
+        if (d.bestSectors[secIdx] === null || rawSectorSec < d.bestSectors[secIdx]) {
+          d.bestSectors[secIdx] = rawSectorSec
+        }
+        if (
+          raceState.sessionBestSectors[secIdx] === null ||
+          rawSectorSec < raceState.sessionBestSectors[secIdx]
+        ) {
+          raceState.sessionBestSectors[secIdx] = rawSectorSec
+          raceState.sessionBestSectorDrivers[secIdx] = {
+            driverId: d.id,
+            driverName: d.name,
+            teamColor: d.teamColor,
+            lap: d._timingLap + 1,
+            timeSec: rawSectorSec,
+          }
+        }
+      }
+
+      // Finished full lap (S3 -> Start/Finish line): evaluate personal best lap & session Fastest Lap
+      if (secIdx === 2) {
+        const completedLapNum = d._timingLap + 1
+        if (d._lapSectorsValid[0] && d._lapSectorsValid[1] && d._lapSectorsValid[2]) {
+          const lapTimeSec = d._lapSectorTimes[0] + d._lapSectorTimes[1] + d._lapSectorTimes[2]
+          d.lastLapSec = lapTimeSec
+          if (d.bestLapSec === null || lapTimeSec < d.bestLapSec) {
+            d.bestLapSec = lapTimeSec
+            d.bestLapNumber = completedLapNum
+          }
+
+          const prevFastest = raceState.fastestLap
+          if (!prevFastest || lapTimeSec < prevFastest.lapTime - 1e-6) {
+            const purpleCount = [0, 1, 2].filter(
+              (i) =>
+                raceState.sessionBestSectors[i] !== null &&
+                d._lapSectorTimes[i] <= raceState.sessionBestSectors[i] + 1e-6,
+            ).length
+            const flEntry = {
+              driverId: d.id,
+              driverName: d.name,
+              teamId: d.teamId,
+              teamColor: d.teamColor,
+              lapTime: lapTimeSec,
+              lapTimeFormatted: formatLapTime(lapTimeSec),
+              lapNumber: completedLapNum,
+              sectors: [...d._lapSectorTimes],
+              sectorColors: [0, 1, 2].map((i) =>
+                getSectorColor(
+                  d._lapSectorTimes[i],
+                  d.bestSectors[i],
+                  raceState.sessionBestSectors[i],
+                ),
+              ),
+              purpleSectorsCount: purpleCount,
+              drsUsed: Boolean(d.drsUsedOnLap),
+              tire: d.tire,
+              freshTire: (d.stintLaps || 0) <= 3.5,
+            }
+            raceState.fastestLap = flEntry
+            raceState.fastestLapHistory.push(flEntry)
+
+            if (completedLapNum >= 2) {
+              addLog(
+                'TIMING',
+                `FASTEST LAP: ${d.name.toUpperCase()} — ${flEntry.lapTimeFormatted} (LAP ${completedLapNum}${flEntry.drsUsed ? ' • DRS' : ''}, ${TIRES[d.tire]?.code || d.tire.toUpperCase()})`,
+                completedLapNum,
+                'FASTEST LAP',
+              )
+              if (raceState.elapsedSec - lastFastestLapCommentarySec >= 3.5) {
+                lastFastestLapCommentarySec = raceState.elapsedSec
+                addCommentary('FASTEST_LAP', {
+                  driverName: d.name,
+                  lapTime: flEntry.lapTimeFormatted,
+                  lap: completedLapNum,
+                  drsActive: flEntry.drsUsed,
+                  tireName: TIRES[d.tire]?.name || d.tire,
+                  freshTire: flEntry.freshTire,
+                  purpleCount,
+                })
+              }
+            }
+          }
+        }
+        d._lapStartRaceSec = crossRaceSec
+        d.drsUsedOnLap = Boolean(d.drsActive)
+      }
+
+      d._sectorStartRaceSec = crossRaceSec
+      if (d._timingNextSector < 3) {
+        d._timingNextSector += 1
+      } else {
+        d._timingNextSector = 1
+        d._timingLap += 1
+      }
+    }
   }
 
   function isProgressInFlagZone(progress) {
@@ -1687,6 +1984,8 @@ export function useF1Sim() {
 
     const cannonInputs = []
     const activeSimMeta = new Map()
+    const pitPrevProgress = new Map()
+    const tickStartRaceSec = (raceState.elapsedSec - dtSec) * TIME_SCALE
 
     for (const d of driverStates.value) {
       if (d.status === 'DNF' || d.status === 'DSQ' || d.status === 'FINISHED') {
@@ -1705,6 +2004,7 @@ export function useF1Sim() {
 
       // Handle pit stop countdown inside cannon-es pit lane
       if (d.status === 'PIT') {
+        pitPrevProgress.set(d.id, d.progress)
         d.pitTimer -= dtSec
         d.speedKmh = profile.pitLimitKmh || 80
         d.telemetry.speedKmh = Math.round(d.speedKmh)
@@ -2316,9 +2616,11 @@ export function useF1Sim() {
       const meta = activeSimMeta.get(d.id)
       const phys = cannonResult.resultsByDriver.get(d.id)
       if (!meta || !phys) {
-        if (d.status === 'PIT' && phys) {
+        if (phys && pitPrevProgress.has(d.id)) {
+          const prevPitProg = pitPrevProgress.get(d.id)
           d.progress = phys.progress
           d.lateralOffset = phys.lateralOffset
+          updateDriverSectorTiming(d, prevPitProg, phys.progress, tickStartRaceSec, raceDt, realLapSec, totalLaps)
         }
         continue
       }
@@ -2636,6 +2938,9 @@ export function useF1Sim() {
         }
       }
 
+      // Update live S1/S2/S3 sector timing, colors (purple/green/yellow/grey), and Fastest Lap before finish clamp
+      updateDriverSectorTiming(d, prevProgress, phys.progress, tickStartRaceSec, raceDt, realLapSec, totalLaps)
+
       // Checkered flag check (interpolate exact fractional crossing time for sub-frame precision!)
       if (d.progress >= totalLaps) {
         const overshoot = d.progress - totalLaps
@@ -2662,6 +2967,8 @@ export function useF1Sim() {
         }
       }
     }
+
+    refreshAllSectorColorsAndFastestLap()
 
     // Enforce strict NO-overtaking rule under Yellow Flag (hazard sector), VSC, Safety Car, or Red Flag:
     // if a driver overtakes even accidentally, they MUST give the place back immediately
@@ -2962,6 +3269,14 @@ export function useF1Sim() {
       `${isSprint ? 'SPRINT PODIUM' : 'PODIUM'}: 1. ${p1} | 2. ${p2} | 3. ${p3}`,
       activeLaps.value,
     )
+    if (raceState.fastestLap) {
+      addLog(
+        'TIMING',
+        `DHL FASTEST LAP: ${raceState.fastestLap.driverName.toUpperCase()} — ${raceState.fastestLap.lapTimeFormatted} (LAP ${raceState.fastestLap.lapNumber})`,
+        raceState.fastestLap.lapNumber,
+        'FASTEST LAP',
+      )
+    }
   }
 
   function selectCalendarRound(idx) {
@@ -3431,5 +3746,9 @@ export function useF1Sim() {
     stepSimulation,
     calculateEffectiveEngine,
     expectedRaceEngineWear,
+    SECTOR_SPLIT_FRACS,
+    getSectorColor,
+    formatLapTime,
+    formatSectorTime,
   }
 }

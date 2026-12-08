@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 54" fill="none">
+  <!-- Red Bull charging bulls -->
+  <rect width="54" height="54" rx="8" fill="#0600EF"/>
+  <path d="M18 38 L26 22 L34 38 M30 38 L38 22 L46 38" stroke="#FFD700" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M18 38 Q22 32 26 22 M34 38 Q38 32 42 22 M30 38 Q34 32 38 22 M46 38 Q50 32 54 22" stroke="#FFD700" stroke-width="2" fill="none"/>
+  <text x="62" y="35" font-family="Titillium Web, sans-serif" font-weight="700" font-size="18" fill="#0600EF" letter-spacing="0.8">ORACLE RED BULL RACING</text>
+</svg>

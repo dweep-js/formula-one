@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 54" fill="none">
+  <!-- Racing Bulls charging bull -->
+  <rect width="54" height="54" rx="8" fill="#1E41FF"/>
+  <circle cx="27" cy="27" r="20" stroke="#FFF" stroke-width="2" fill="none"/>
+  <path d="M17 27 L37 27 M27 17 L27 37" stroke="#FFF" stroke-width="3" stroke-linecap="round"/>
+  <text x="62" y="35" font-family="Titillium Web, sans-serif" font-weight="700" font-size="16" fill="#1E41FF" letter-spacing="0.8">VISA CASH APP RB</text>
+</svg>
